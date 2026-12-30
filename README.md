@@ -1,16 +1,16 @@
 # Risagana Trainer
 
+<p align="center">
+  <img src="screenshots/demo.gif" width="380" alt="The sheet asks for ki. き is drawn by hand, the app writes the character under the drawing stroke by stroke, Got it is clicked, and the next one, nu, is asked for.">
+</p>
+
 A small Windows app for learning to write hiragana and katakana by hand. Every few minutes a sheet of sketch paper appears in the corner of the screen and asks for five characters. You draw each one, the app writes it under your drawing stroke by stroke, and you say how it went.
 
 ## Screenshots
 
-| Draw | Compare | End of a round |
+| End of a round | Settings | ありがとう |
 |---|---|---|
-| ![き drawn by hand under the prompt "ki"](screenshots/1-draw.jpg) | ![The model written under the drawing](screenshots/2-compare.jpg) | ![The tally complete and the face laughing](screenshots/3-end.jpg) |
-
-| Settings | ありがとう |
-|---|---|
-| ![Kana rows circled in red pencil](screenshots/4-settings.jpg) | ![ありがとう written with the user's own drawings](screenshots/5-dedication.jpg) |
+| ![The tally complete and the face laughing](screenshots/3-end.jpg) | ![Kana rows circled in red pencil](screenshots/4-settings.jpg) | ![ありがとう written with the user's own drawings](screenshots/5-dedication.jpg) |
 
 ## How it works
 
