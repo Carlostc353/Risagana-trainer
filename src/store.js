@@ -144,11 +144,17 @@ class Store {
     if (Object.keys(pool).length === 0) pool = buildPool(DEFAULT_GROUPS);
     const chars = Object.keys(pool);
 
-    const history = new Set(this.data.history || []);
-    const stats = this.data.stats;
+    // Recent characters are left out so they don't repeat. Only history from
+    // this pool counts, and never more than half of the pool, so even a group
+    // of one always has a candidate.
+    const blocked = Math.min(HISTORY_SIZE, Math.floor(chars.length / 2));
+    const shownFromPool = this.data.history.filter(romaji => Object.hasOwn(pool, romaji));
+    // slice(-0) returns the whole list, not an empty one, so 0 is handled apart.
+    const recent = new Set(blocked > 0 ? shownFromPool.slice(-blocked) : []);
+    const candidates = chars.filter(romaji => !recent.has(romaji));
 
-    const weights = chars.map(romaji => {
-      if (history.has(romaji)) return 0;
+    const stats = this.data.stats;
+    const weights = candidates.map(romaji => {
       const s = stats[romaji];
       if (!s || s.shown === 0) return 10;
       const missRate = s.incorrect / s.shown;
@@ -156,20 +162,14 @@ class Store {
     });
 
     const total = weights.reduce((a, b) => a + b, 0);
-
-    let picked;
-    if (total === 0) {
-      picked = this.data.history[0] || chars[0];
-    } else {
-      let rand = Math.random() * total;
-      picked = chars[chars.length - 1];
-      for (let i = 0; i < chars.length; i++) {
-        rand -= weights[i];
-        if (rand <= 0) { picked = chars[i]; break; }
-      }
+    let rand = Math.random() * total;
+    let picked = candidates[candidates.length - 1];
+    for (let i = 0; i < candidates.length; i++) {
+      rand -= weights[i];
+      if (rand <= 0) { picked = candidates[i]; break; }
     }
 
-    this.data.history = [...(this.data.history || []), picked].slice(-HISTORY_SIZE);
+    this.data.history = [...this.data.history, picked].slice(-HISTORY_SIZE);
     this._save();
     const script = picked.startsWith('kata_') ? 'katakana' : 'hiragana';
     return { romaji: picked, character: pool[picked], script };
