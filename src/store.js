@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const GROUPS = require('./hiragana');
+const STROKES = require('./strokes');
 
 const HISTORY_SIZE = 5;
 
@@ -48,6 +49,12 @@ function buildPool(enabledGroups) {
 }
 
 const ALL_CHARS = buildPool(Object.keys(GROUPS));
+
+// The handwritten strokes of a character: one list of SVG paths per glyph, in
+// writing order. きゃ has two glyphs, so it gives two lists.
+function strokesFor(character) {
+  return [...character].map(glyph => STROKES[glyph] || []);
+}
 
 // "Judged" means answered with Got it or Missed it. A skip is shown but not
 // judged, so it never counts for or against the user.
@@ -213,11 +220,12 @@ class Store {
     this.data.history = [...this.data.history, picked].slice(-HISTORY_SIZE);
     this._save();
     const script = picked.startsWith('kata_') ? 'katakana' : 'hiragana';
-    return { romaji: picked, character: pool[picked], script };
+    const character = pool[picked];
+    return { romaji: picked, character, script, strokes: strokesFor(character) };
   }
 }
 
 module.exports = {
   Store, buildPool, DEFAULT_GROUPS, migrateGroups,
-  missRate, pickWeight, summarizeStats
+  missRate, pickWeight, summarizeStats, strokesFor
 };
