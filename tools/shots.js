@@ -99,6 +99,16 @@ function pressAndClose(popup, key) {
   return Promise.all([popup.waitForEvent('close'), popup.keyboard.press(key).catch(() => {})]);
 }
 
+// Answers a whole round with the keyboard. keys: one of 1, 2, 3 per character.
+async function playRound(popup, keys) {
+  for (const key of keys) {
+    await popup.waitForSelector('[data-view="draw"]');
+    await popup.keyboard.press('Enter');
+    await popup.keyboard.press(key);
+  }
+  await popup.waitForSelector('[data-view="end"]');
+}
+
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -128,7 +138,7 @@ const SCENARIOS = {
     for (let i = 0; i < 2; i++) {
       await popup.keyboard.press('Enter');
       await popup.keyboard.press('3');
-      await popup.waitForSelector('#draw-actions:not(.hidden)');
+      await popup.waitForSelector('[data-view="draw"]');
     }
     check(await popup.getAttribute('#tally', 'aria-label') === 'Character 3 of 5', 'the tally should say character 3 of 5');
     await draw(popup, KI);
@@ -198,12 +208,15 @@ const SCENARIOS = {
 
     for (const key of ['3', '1', '2', '3']) {
       await popup.keyboard.press(key);
-      await popup.waitForSelector('#draw-actions:not(.hidden)');
+      await popup.waitForSelector('[data-view="draw"]');
       check(await popup.locator('#ink path').count() === 0, 'a new character starts with a clean sheet');
       await popup.keyboard.press('Enter');
     }
     await shot(popup, 'last-character');
-    await pressAndClose(popup, '2');
+    await popup.keyboard.press('2');
+    await popup.waitForSelector('[data-view="end"]');
+    check(await popup.textContent('#end-score') === "That's five, two of them right.", 'the end screen should count two right out of got, missed, skip, got, skip');
+    await pressAndClose(popup, 'Escape');
 
     const stats = Object.values(readSave(session).stats);
     const sum = (key) => stats.reduce((total, s) => total + s[key], 0);
@@ -228,6 +241,63 @@ const SCENARIOS = {
     await popup.keyboard.press('Tab');
     await popup.keyboard.press('Tab');
     await shot(popup, 'focus-skip');
+  },
+
+  // The end of a round, with the real numbers. Matches docs/design/3-end.png.
+  async end(run, shot) {
+    const session = await run(saveWith(['row_k']));
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await playRound(popup, ['3', '3', '1', '3', '3']);
+    check(await popup.textContent('#end-score') === "That's five, four of them right.", 'four right');
+    check((await popup.textContent('.end-words')).includes('back in 10 minutes.'), 'the interval of the save is 10 minutes');
+    check(await popup.getAttribute('#tally', 'aria-label') === 'Five characters done', 'the tally is complete');
+    await shot(popup, 'end-laughing');
+    await popup.waitForTimeout(1300);
+    await shot(popup, 'end');
+
+    // Five more starts a new round on the same sheet.
+    await popup.click('#more');
+    await popup.waitForSelector('[data-view="draw"]');
+    check(await popup.getAttribute('#tally', 'aria-label') === 'Character 1 of 5', 'Five more starts at the first character');
+
+    await playRound(popup, ['2', '2', '2', '2', '2']);
+    check(await popup.textContent('#end-score') === "That's five.", 'nothing judged: just "That\'s five."');
+    await shot(popup, 'end-nothing-judged');
+    await popup.click('#more');
+    await popup.waitForSelector('[data-view="draw"]');
+    await playRound(popup, ['1', '1', '2', '1', '1']);
+    check(await popup.textContent('#end-score') === "That's five, none of them right yet.", 'none right');
+    await popup.click('#more');
+    await popup.waitForSelector('[data-view="draw"]');
+    await playRound(popup, ['3', '3', '3', '3', '3']);
+    check(await popup.textContent('#end-score') === "That's five, all of them right.", 'all right');
+    await Promise.all([popup.waitForEvent('close'), popup.click('#done').catch(() => {})]);
+
+    const stats = Object.values(readSave(session).stats);
+    const sum = (key) => stats.reduce((total, s) => total + s[key], 0);
+    check(sum('shown') === 20 && sum('correct') === 9 && sum('incorrect') === 5, 'four rounds should save 20 shown, 9 correct, 5 incorrect');
+  },
+
+  // Left alone, the end screen closes after 20 seconds. Touched, it stays.
+  async autoclose(run) {
+    const session = await run(saveWith(['row_k']));
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await playRound(popup, ['3', '3', '3', '3', '3']);
+    await popup.keyboard.press('Tab'); // someone is here
+    await popup.waitForTimeout(21500);
+    check(!popup.isClosed(), 'a touched end screen must stay open');
+    await popup.keyboard.press('Enter'); // Tab went to the close button
+    await popup.waitForEvent('close').catch(() => {});
+
+    const again = await session.open('showPopup');
+    await again.waitForSelector('#romaji:not(:empty)');
+    await playRound(again, ['3', '3', '3', '3', '3']);
+    const started = Date.now();
+    await again.waitForEvent('close', { timeout: 25000 });
+    const waited = Date.now() - started;
+    check(waited > 18000 && waited < 23000, `an untouched end screen should close after about 20 s, not ${waited} ms`);
   },
 
   // Escape and the close button both close the popup.

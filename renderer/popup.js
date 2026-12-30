@@ -1,29 +1,31 @@
 'use strict';
 
-// One round: five characters, each drawn and then compared with its model.
+// One round: five characters, each drawn and then compared with its model,
+// and a last screen that says how it went.
 
 const ROUND_SIZE = 5;
+const END_STAYS = 20000;   // the end screen closes by itself after this, if untouched
 const SVG = 'http://www.w3.org/2000/svg';
 
 // A compound character (きゃ) has two glyphs. This is where each one sits in
 // the drawing area. A single glyph fills the 109-unit box as it is.
 const COMPOUND_PLACES = ['translate(-9 8) scale(.82)', 'translate(46 8) scale(.82)'];
 
+const sheet = document.getElementById('sheet');
 const romaji = document.getElementById('romaji');
 const script = document.getElementById('script');
 const tally = document.getElementById('tally');
-const model = document.getElementById('model');
 const modelOutline = document.getElementById('model-outline');
 const modelLine = document.getElementById('model-line');
 const pad = document.getElementById('pad');
 const ink = document.getElementById('ink');
-const drawActions = document.getElementById('draw-actions');
-const judgeActions = document.getElementById('judge-actions');
 
 let index = 0;         // which character of the round, from 0
+let answers = [];      // 'got', 'missed' or 'skip', one per character
 let current = null;    // { romaji, character, script, strokes }
-let view = 'draw';     // 'draw', then 'compare'
+let view = 'draw';     // 'draw', then 'compare', and 'end' after the fifth
 let busy = false;      // true while an answer is saved and the next one loads
+let closeTimer = null;
 
 // ── Drawing ───────────────────────────────────────────────────────────
 // The drawing is a list of SVG paths, one per stroke, in the same units as
@@ -121,16 +123,16 @@ function writeModel(strokes) {
 
 // ── The round ─────────────────────────────────────────────────────────
 
+// popup.css shows and hides the parts of the sheet by this.
 function showView(next) {
   view = next;
-  model.classList.toggle('hidden', view !== 'compare');
-  drawActions.classList.toggle('hidden', view !== 'draw');
-  judgeActions.classList.toggle('hidden', view !== 'compare');
+  sheet.dataset.view = view;
 }
 
-function showProgress() {
-  [...tally.children].forEach((mark, i) => mark.classList.toggle('done', i < index));
-  tally.setAttribute('aria-label', `Character ${index + 1} of ${ROUND_SIZE}`);
+// done: how many strokes of the tally are filled in.
+function showTally(done, label) {
+  [...tally.children].forEach((mark, i) => mark.classList.toggle('done', i < done));
+  tally.setAttribute('aria-label', label);
 }
 
 async function nextCharacter() {
@@ -141,9 +143,17 @@ async function nextCharacter() {
   // Katakana stats use a kata_ prefix. It is never shown.
   romaji.textContent = current.romaji.replace(/^kata_/, '');
   script.textContent = current.script;
-  showProgress();
+  showTally(index, `Character ${index + 1} of ${ROUND_SIZE}`);
   showView('draw');
   busy = false;
+}
+
+function startRound() {
+  clearTimeout(closeTimer);
+  index = 0;
+  answers = [];
+  busy = true;
+  return nextCharacter();
 }
 
 // The drawing stays where it is, and the model is written underneath it.
@@ -164,13 +174,42 @@ async function judge(answer) {
   } else {
     await window.api.recordResult({ romaji: current.romaji, correct: answer === 'got' });
   }
+  answers.push(answer);
   index++;
   if (index < ROUND_SIZE) {
     await nextCharacter();
   } else {
-    window.api.closePopup();
+    await showEnd();
   }
 }
+
+// ── End of a round ────────────────────────────────────────────────────
+
+const HOW_MANY = ['none', 'one', 'two', 'three', 'four', 'all'];
+
+// A skip is not judged, so it is not counted for or against.
+function scoreSentence(given) {
+  const right = given.filter(a => a === 'got').length;
+  const judged = right + given.filter(a => a === 'missed').length;
+  if (judged === 0) return "That's five.";
+  if (right === 0) return "That's five, none of them right yet.";
+  return `That's five, ${HOW_MANY[right]} of them right.`;
+}
+
+async function showEnd() {
+  const { interval } = await window.api.getSettings();
+  document.getElementById('end-score').textContent = scoreSentence(answers);
+  document.getElementById('end-minutes').textContent = interval;
+  showTally(ROUND_SIZE, 'Five characters done');
+  showView('end');
+  busy = false;
+  // Left alone, the sheet goes away. Coming back to it keeps it.
+  closeTimer = setTimeout(() => window.api.closePopup(), END_STAYS);
+}
+
+function stay() { clearTimeout(closeTimer); }
+document.documentElement.addEventListener('mouseenter', stay);
+document.addEventListener('focusin', stay);
 
 // ── Controls ──────────────────────────────────────────────────────────
 
@@ -179,6 +218,8 @@ document.getElementById('show').addEventListener('click', showAnswer);
 document.getElementById('missed').addEventListener('click', () => judge('missed'));
 document.getElementById('skip').addEventListener('click', () => judge('skip'));
 document.getElementById('got').addEventListener('click', () => judge('got'));
+document.getElementById('more').addEventListener('click', startRound);
+document.getElementById('done').addEventListener('click', () => window.api.closePopup());
 document.getElementById('close').addEventListener('click', () => window.api.closePopup());
 
 // Enter shows the answer, then 1 is Missed it, 2 is Skip, 3 is Got it.
@@ -186,6 +227,7 @@ document.getElementById('close').addEventListener('click', () => window.api.clos
 const ANSWER_KEYS = { 1: 'missed', 2: 'skip', 3: 'got' };
 
 document.addEventListener('keydown', (event) => {
+  stay();
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
   if (event.key === 'Escape') {
     window.api.closePopup();
@@ -196,4 +238,4 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-nextCharacter();
+startRound();

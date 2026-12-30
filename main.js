@@ -116,7 +116,12 @@ function showPopup() {
   popupWin.loadFile(path.join(__dirname, 'renderer', 'popup.html'));
   // Only forget the window if no newer one has taken its place meanwhile.
   const popup = popupWin;
-  popup.on('closed', () => { if (popupWin === popup) popupWin = null; });
+  popup.on('closed', () => {
+    if (popupWin === popup) popupWin = null;
+    // The next popup comes one full interval after this one is put away, so
+    // "back in 10 minutes" on the end screen is true.
+    app.scheduler.restart(app.store.getSettings().interval, showPopup);
+  });
 }
 
 function openSettings() {

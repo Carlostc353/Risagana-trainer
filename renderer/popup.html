@@ -34,11 +34,13 @@
   </filter>
 </svg>
 
-<main class="sheet">
+<!-- data-view says which screen is showing: draw, compare or end. Each part
+     lists in data-in the screens it belongs to; popup.css hides it elsewhere. -->
+<main id="sheet" class="sheet" data-view="draw">
   <!-- The empty top strip moves the window. -->
   <header class="top">
-    <h1 id="romaji" class="romaji" aria-live="polite"></h1>
-    <p id="script" class="script"></p>
+    <h1 id="romaji" class="romaji" aria-live="polite" data-in="draw compare"></h1>
+    <p id="script" class="script" data-in="draw compare"></p>
 
     <!-- 正: five strokes for the five characters of a round. Same strokes as
          src/strokes.js, which a test checks. -->
@@ -59,8 +61,8 @@
        109-unit character box, with room around it. The filter regions cover
        the whole area (userSpaceOnUse): with the default region, which follows
        the shape, a perfectly straight line has no area and disappears. -->
-  <div class="board">
-    <svg id="model" class="model hidden" role="img" aria-label="How it is written" viewBox="-19.5 -5.4 147.9 121.4">
+  <div class="board" data-in="draw compare">
+    <svg id="model" class="model" data-in="compare" role="img" aria-label="How it is written" viewBox="-19.5 -5.4 147.9 121.4">
       <filter id="pencil-model" filterUnits="userSpaceOnUse" x="-20" y="-6" width="149" height="123">
         <feTurbulence type="fractalNoise" baseFrequency="2" numOctaves="2" seed="4" result="noise"/>
         <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" result="wobbly"/>
@@ -82,7 +84,7 @@
     </svg>
   </div>
 
-  <div id="draw-actions" class="actions actions-draw">
+  <div id="draw-actions" class="actions actions-draw" data-in="draw">
     <button id="erase" class="action" type="button">Erase</button>
     <button id="show" class="action action-show" type="button">
       Show me
@@ -90,7 +92,7 @@
     </button>
   </div>
 
-  <div id="judge-actions" class="actions actions-judge hidden">
+  <div id="judge-actions" class="actions actions-judge" data-in="compare">
     <button id="missed" class="judge" type="button">
       <img class="face" src="faces/oops.svg" alt="" width="74" height="69">
       Missed it
@@ -101,6 +103,21 @@
       Got it
     </button>
   </div>
+
+  <!-- End of a round. The tally above grows and fills in. -->
+  <section class="end" data-in="end" aria-labelledby="end-score">
+    <div class="laugh end-face">
+      <img class="face" src="faces/laugh.svg" alt="Risa, laughing" width="234" height="219">
+    </div>
+    <div class="end-words">
+      <p id="end-score"></p>
+      <p><span lang="ja">またね</span>, back in <span id="end-minutes"></span> minutes.</p>
+    </div>
+    <div class="actions actions-end">
+      <button id="more" class="action" type="button">Five more</button>
+      <button id="done" class="action" type="button">Close</button>
+    </div>
+  </section>
 </main>
 <script src="popup.js"></script>
 </body>
