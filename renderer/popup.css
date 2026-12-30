@@ -60,6 +60,9 @@ body { overflow: hidden; }
   width: var(--tally-size);
   height: var(--tally-size);
   overflow: visible;
+  /* Drawn with the same pencil as the faces. A filter on the whole mark takes
+     its region from the mark's box, so the straight strokes stay. */
+  filter: url(#pencil-face);
 }
 .tally path {
   fill: none;
@@ -119,7 +122,7 @@ body { overflow: hidden; }
   touch-action: none;
   -webkit-app-region: no-drag;
   /* The tip of the pencil is its bottom left corner. */
-  cursor: image-set(url('../src/pencil-cursor.png') 1x, url('../src/pencil-cursor@2x.png') 2x) 1 31, crosshair;
+  cursor: image-set(url('../src/pencil-graphite.png') 1x, url('../src/pencil-graphite@2x.png') 2x) 1 31, crosshair;
 }
 
 .ink path,
