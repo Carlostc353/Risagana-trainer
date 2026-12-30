@@ -48,5 +48,8 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.3"
+  },
+  "overrides": {
+    "yauzl": "^3.3.1"
   }
 }
