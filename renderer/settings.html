@@ -4,471 +4,97 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self'; script-src 'self'">
+        content="default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'">
   <title>Settings — Risagana Trainer</title>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
-<div id="app">
-  <h1>Settings</h1>
+<svg class="paper-grain" aria-hidden="true">
+  <filter id="grain-dark" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" seed="7"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.15  0 0 0 0 0.12  0 0 0 1.6 -0.72"/>
+  </filter>
+  <filter id="grain-light" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="7"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.6 -0.72"/>
+  </filter>
+  <rect class="grain-dark" width="100%" height="100%" filter="url(#grain-dark)"/>
+  <rect class="grain-light" width="100%" height="100%" filter="url(#grain-light)"/>
+</svg>
 
-  <section>
-    <div class="section-label">Popup interval</div>
-    <div class="radio-group">
-      <div class="radio-option">
-        <input type="radio" name="interval" id="i2"  value="2">
-        <label for="i2">2 min</label>
-      </div>
-      <div class="radio-option">
-        <input type="radio" name="interval" id="i5"  value="5">
-        <label for="i5">5 min</label>
-      </div>
-      <div class="radio-option">
-        <input type="radio" name="interval" id="i10" value="10">
-        <label for="i10">10 min</label>
-      </div>
-      <div class="radio-option">
-        <input type="radio" name="interval" id="i20" value="20">
-        <label for="i20">20 min</label>
-      </div>
-    </div>
-  </section>
+<!-- The pencil line of the face and of the red circles. It works in screen
+     pixels. -->
+<svg class="filters" aria-hidden="true" width="0" height="0">
+  <filter id="pencil-face" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.6" result="wobbly"/>
+    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.35" result="grain"/>
+    <feComposite in="wobbly" in2="grain" operator="in"/>
+  </filter>
+</svg>
 
-  <div class="divider"></div>
+<main class="sheet">
+  <h1 class="title">Circle what you want to practice</h1>
 
-  <section>
-    <div class="section-label">Character sets</div>
-
-    <div class="group-subheader">Basic</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_a">
-        <span class="group-label">A — a–o <span class="group-count">(5)</span></span>
-        <span class="group-sample">あ い う え お</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_k">
-        <span class="group-label">K — ka–ko <span class="group-count">(5)</span></span>
-        <span class="group-sample">か き く け こ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_s">
-        <span class="group-label">S — sa–so <span class="group-count">(5)</span></span>
-        <span class="group-sample">さ し す せ そ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_t">
-        <span class="group-label">T — ta–to <span class="group-count">(5)</span></span>
-        <span class="group-sample">た ち つ て と</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_n">
-        <span class="group-label">N — na–no <span class="group-count">(5)</span></span>
-        <span class="group-sample">な に ぬ ね の</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_h">
-        <span class="group-label">H — ha–ho <span class="group-count">(5)</span></span>
-        <span class="group-sample">は ひ ふ へ ほ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_m">
-        <span class="group-label">M — ma–mo <span class="group-count">(5)</span></span>
-        <span class="group-sample">ま み む め も</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_y">
-        <span class="group-label">Y — ya–yo <span class="group-count">(3)</span></span>
-        <span class="group-sample">や ゆ よ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_r">
-        <span class="group-label">R — ra–ro <span class="group-count">(5)</span></span>
-        <span class="group-sample">ら り る れ ろ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_w">
-        <span class="group-label">W — wa, wo <span class="group-count">(2)</span></span>
-        <span class="group-sample">わ を</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="row_nn">
-        <span class="group-label">N — n <span class="group-count">(1)</span></span>
-        <span class="group-sample">ん</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Dakuten</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="dakuten_k">
-        <span class="group-label">K — ga–go <span class="group-count">(5)</span></span>
-        <span class="group-sample">が ぎ ぐ げ ご</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="dakuten_s">
-        <span class="group-label">S — za–zo <span class="group-count">(5)</span></span>
-        <span class="group-sample">ざ じ ず ぜ ぞ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="dakuten_t">
-        <span class="group-label">T — da–do <span class="group-count">(5)</span></span>
-        <span class="group-sample">だ ぢ づ で ど</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="dakuten_h">
-        <span class="group-label">H — ba–bo <span class="group-count">(5)</span></span>
-        <span class="group-sample">ば び ぶ べ ぼ</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Handakuten</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="handakuten">
-        <span class="group-label">Handakuten — pa–po <span class="group-count">(5)</span></span>
-        <span class="group-sample">ぱ ぴ ぷ ぺ ぽ</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Compounds</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_k">
-        <span class="group-label">K <span class="group-count">(3)</span></span>
-        <span class="group-sample">きゃ きゅ きょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_s">
-        <span class="group-label">S <span class="group-count">(3)</span></span>
-        <span class="group-sample">しゃ しゅ しょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_t">
-        <span class="group-label">T <span class="group-count">(3)</span></span>
-        <span class="group-sample">ちゃ ちゅ ちょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_n">
-        <span class="group-label">N <span class="group-count">(3)</span></span>
-        <span class="group-sample">にゃ にゅ にょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_h">
-        <span class="group-label">H <span class="group-count">(3)</span></span>
-        <span class="group-sample">ひゃ ひゅ ひょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_m">
-        <span class="group-label">M <span class="group-count">(3)</span></span>
-        <span class="group-sample">みゃ みゅ みょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_r">
-        <span class="group-label">R <span class="group-count">(3)</span></span>
-        <span class="group-sample">りゃ りゅ りょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_g">
-        <span class="group-label">G voiced <span class="group-count">(3)</span></span>
-        <span class="group-sample">ぎゃ ぎゅ ぎょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_j">
-        <span class="group-label">J <span class="group-count">(3)</span></span>
-        <span class="group-sample">じゃ じゅ じょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_b">
-        <span class="group-label">B <span class="group-count">(3)</span></span>
-        <span class="group-sample">びゃ びゅ びょ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="compound_p">
-        <span class="group-label">P <span class="group-count">(3)</span></span>
-        <span class="group-sample">ぴゃ ぴゅ ぴょ</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Katakana</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_a">
-        <span class="group-label">A — a–o <span class="group-count">(5)</span></span>
-        <span class="group-sample">ア イ ウ エ オ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_k">
-        <span class="group-label">K — ka–ko <span class="group-count">(5)</span></span>
-        <span class="group-sample">カ キ ク ケ コ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_s">
-        <span class="group-label">S — sa–so <span class="group-count">(5)</span></span>
-        <span class="group-sample">サ シ ス セ ソ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_t">
-        <span class="group-label">T — ta–to <span class="group-count">(5)</span></span>
-        <span class="group-sample">タ チ ツ テ ト</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_n">
-        <span class="group-label">N — na–no <span class="group-count">(5)</span></span>
-        <span class="group-sample">ナ ニ ヌ ネ ノ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_h">
-        <span class="group-label">H — ha–ho <span class="group-count">(5)</span></span>
-        <span class="group-sample">ハ ヒ フ ヘ ホ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_m">
-        <span class="group-label">M — ma–mo <span class="group-count">(5)</span></span>
-        <span class="group-sample">マ ミ ム メ モ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_y">
-        <span class="group-label">Y — ya–yo <span class="group-count">(3)</span></span>
-        <span class="group-sample">ヤ ユ ヨ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_r">
-        <span class="group-label">R — ra–ro <span class="group-count">(5)</span></span>
-        <span class="group-sample">ラ リ ル レ ロ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_w">
-        <span class="group-label">W — wa, wo <span class="group-count">(2)</span></span>
-        <span class="group-sample">ワ ヲ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_row_nn">
-        <span class="group-label">N — n <span class="group-count">(1)</span></span>
-        <span class="group-sample">ン</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Katakana — Dakuten</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_dakuten_k">
-        <span class="group-label">K — ga–go <span class="group-count">(5)</span></span>
-        <span class="group-sample">ガ ギ グ ゲ ゴ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_dakuten_s">
-        <span class="group-label">S — za–zo <span class="group-count">(5)</span></span>
-        <span class="group-sample">ザ ジ ズ ゼ ゾ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_dakuten_t">
-        <span class="group-label">T — da–do <span class="group-count">(5)</span></span>
-        <span class="group-sample">ダ ヂ ヅ デ ド</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_dakuten_h">
-        <span class="group-label">H — ba–bo <span class="group-count">(5)</span></span>
-        <span class="group-sample">バ ビ ブ ベ ボ</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Katakana — Handakuten</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_handakuten">
-        <span class="group-label">Handakuten — pa–po <span class="group-count">(5)</span></span>
-        <span class="group-sample">パ ピ プ ペ ポ</span>
-      </label>
-    </div>
-
-    <div class="group-subheader">Katakana — Compounds</div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_k">
-        <span class="group-label">K <span class="group-count">(3)</span></span>
-        <span class="group-sample">キャ キュ キョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_s">
-        <span class="group-label">S <span class="group-count">(3)</span></span>
-        <span class="group-sample">シャ シュ ショ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_t">
-        <span class="group-label">T <span class="group-count">(3)</span></span>
-        <span class="group-sample">チャ チュ チョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_n">
-        <span class="group-label">N <span class="group-count">(3)</span></span>
-        <span class="group-sample">ニャ ニュ ニョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_h">
-        <span class="group-label">H <span class="group-count">(3)</span></span>
-        <span class="group-sample">ヒャ ヒュ ヒョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_m">
-        <span class="group-label">M <span class="group-count">(3)</span></span>
-        <span class="group-sample">ミャ ミュ ミョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_r">
-        <span class="group-label">R <span class="group-count">(3)</span></span>
-        <span class="group-sample">リャ リュ リョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_g">
-        <span class="group-label">G voiced <span class="group-count">(3)</span></span>
-        <span class="group-sample">ギャ ギュ ギョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_j">
-        <span class="group-label">J <span class="group-count">(3)</span></span>
-        <span class="group-sample">ジャ ジュ ジョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_b">
-        <span class="group-label">B <span class="group-count">(3)</span></span>
-        <span class="group-sample">ビャ ビュ ビョ</span>
-      </label>
-    </div>
-    <div class="group-row">
-      <label class="group-check">
-        <input type="checkbox" name="group" value="kata_compound_p">
-        <span class="group-label">P <span class="group-count">(3)</span></span>
-        <span class="group-sample">ピャ ピュ ピョ</span>
-      </label>
-    </div>
-
-    <div id="group-error" class="group-error hidden">Select at least one group.</div>
-  </section>
-
-  <div class="divider"></div>
-
-  <section>
-    <div class="section-label">Progress</div>
-    <div class="stats-grid" id="stats-grid">
-      <div class="stat-card">
-        <div class="stat-value" id="stat-practiced">—</div>
-        <div class="stat-label">Chars practiced</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value" id="stat-accuracy">—</div>
-        <div class="stat-label">Accuracy</div>
-      </div>
-    </div>
-  </section>
-
-  <section id="worst-section" class="hidden">
-    <div class="section-label">Needs work</div>
-    <div class="worst-list" id="worst-list"></div>
-  </section>
-
-  <div class="divider"></div>
-
-  <section>
-    <div class="section-label">Danger zone</div>
-    <button id="reset-btn" class="btn btn-danger">Reset all progress</button>
-    <div id="reset-confirm" class="hidden">All stats cleared.</div>
-  </section>
-
-  <div class="actions">
-    <button id="save-btn" class="btn btn-primary">Save settings</button>
+  <div class="tabs" role="tablist" aria-label="Script">
+    <button id="tab-hiragana" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-hiragana">Hiragana</button>
+    <button id="tab-katakana" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-katakana" tabindex="-1">Katakana</button>
   </div>
-</div>
+
+  <!-- One toggle button per row of kana, shown by its first character.
+       settings.js makes them from the groups of src/hiragana.js. -->
+  <div id="panel-hiragana" class="panel" role="tabpanel" aria-labelledby="tab-hiragana">
+    <div class="picks" data-kind="row"></div>
+    <div class="picks" data-kind="dakuten"></div>
+    <div class="picks picks-compound" data-kind="compound"></div>
+  </div>
+  <div id="panel-katakana" class="panel" role="tabpanel" aria-labelledby="tab-katakana" hidden>
+    <div class="picks" data-kind="row"></div>
+    <div class="picks" data-kind="dakuten"></div>
+    <div class="picks picks-compound" data-kind="compound"></div>
+  </div>
+
+  <p id="pick-note" class="note" role="alert"></p>
+
+  <div class="interval" role="radiogroup" aria-labelledby="interval-label">
+    <span id="interval-label">Ask me every</span>
+    <div class="interval-choices">
+      <input type="radio" name="interval" id="every-2" value="2" aria-label="2 minutes">
+      <label for="every-2">2</label>
+      <input type="radio" name="interval" id="every-5" value="5" aria-label="5 minutes">
+      <label for="every-5">5</label>
+      <input type="radio" name="interval" id="every-10" value="10" aria-label="10 minutes">
+      <label for="every-10">10</label>
+      <input type="radio" name="interval" id="every-20" value="20" aria-label="20 minutes">
+      <label for="every-20">20</label>
+    </div>
+    <span aria-hidden="true">min</span>
+  </div>
+
+  <div class="stats">
+    <p id="stats-count"></p>
+    <p id="stats-work"></p>
+  </div>
+
+  <div class="bottom">
+    <div class="reset">
+      <button id="start-over" class="quiet" type="button">Start over</button>
+      <div id="confirm" class="confirm" role="group" aria-labelledby="confirm-question" hidden>
+        <span id="confirm-question">Erase all progress?</span>
+        <button id="erase-yes" class="answer" type="button">Yes</button>
+        <span aria-hidden="true">/</span>
+        <button id="erase-no" class="answer" type="button">No</button>
+      </div>
+    </div>
+    <button id="save" class="save" type="button">
+      Save
+      <img class="face" src="faces/laugh.svg" alt="" width="56" height="52">
+    </button>
+  </div>
+
+  <p class="credit">Stroke order: KanjiVG, Ulrich Apel, CC BY-SA 3.0</p>
+</main>
 <script src="settings.js"></script>
 </body>
 </html>

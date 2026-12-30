@@ -1,93 +1,211 @@
 'use strict';
 
-let currentTotal = 46;
+// Settings: which rows of kana to practice, how often to ask, and how it is
+// going. Nothing is saved until Save.
 
-async function init() {
-  const [settings, statsData] = await Promise.all([
-    window.api.getSettings(),
-    window.api.getStats()
-  ]);
+const SVG = 'http://www.w3.org/2000/svg';
 
-  currentTotal = statsData.total;
+// A size token of the stylesheet, as a number of pixels.
+function px(token) {
+  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(token));
+}
 
-  const radio = document.querySelector(`input[name="interval"][value="${settings.interval}"]`);
-  if (radio) radio.checked = true;
+// ── The red circle ────────────────────────────────────────────────────
+// A loop as a pencil draws it: once around, starting just right of the top,
+// a little uneven, and ending just past where it began. There are three
+// hands, so that neighbours don't look stamped. CSS draws it (settings.css).
 
-  const groups = settings.enabledGroups || [];
-  document.querySelectorAll('input[name="group"]').forEach(cb => {
-    cb.checked = groups.includes(cb.value);
-  });
+const HANDS = [
+  [0, 0, 0, 0],
+  [1.2, -1, -1.4, 0.8],
+  [-1, 1.2, 1, -1.2]
+];
+const ROUND = 0.55; // how far the handles of a quarter turn reach
 
-  const accuracy = statsData.accuracy === null
-    ? '—'
-    : Math.round(statsData.accuracy * 100) + '%';
-  document.getElementById('stat-practiced').textContent =
-    `${statsData.practiced} / ${statsData.total}`;
-  document.getElementById('stat-accuracy').textContent = accuracy;
+function loopPath(width, height, hand) {
+  const [a, b, c, d] = HANDS[hand % HANDS.length];
+  const cx = width / 2;
+  const cy = height / 2;
+  const rx = width / 2 - 2; // room for the line and its wobble
+  const ry = height / 2 - 2;
+  const top = cy - ry;
+  const bottom = cy + ry + c;
+  const left = cx - rx + a;
+  const right = cx + rx + b;
+  return [
+    'M', cx + rx * 0.14, top - 1,
+    'C', cx - rx * ROUND, top - 1 + d, left, cy - ry * ROUND, left, cy + a,
+    'C', left, cy + ry * ROUND, cx - rx * ROUND, bottom, cx + c, bottom,
+    'C', cx + rx * ROUND, bottom, right, cy + ry * ROUND, right, cy + b,
+    'C', right, cy - ry * ROUND, cx + rx * ROUND, top + 1, cx - rx * 0.06, top + 1.4 + d
+  ].map(part => (typeof part === 'number' ? Math.round(part * 10) / 10 : part)).join(' ');
+}
 
-  if (statsData.worstChars.length > 0) {
-    document.getElementById('worst-section').classList.remove('hidden');
-    const list = document.getElementById('worst-list');
-    list.innerHTML = '';
-    statsData.worstChars.forEach(({ displayRomaji, character, missRate }) => {
-      const item = document.createElement('div');
-      item.className = 'worst-item';
-      const r = document.createElement('span');
-      r.className = 'romaji';
-      r.textContent = displayRomaji;
-      const c = document.createElement('span');
-      c.className = 'worst-char';
-      c.textContent = character;
-      const m = document.createElement('span');
-      m.className = 'miss-pct';
-      m.textContent = `${Math.round(missRate * 100)}% miss`;
-      item.append(r, c, m);
-      list.appendChild(item);
-    });
+function circleMark(width, height, hand) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'circle');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', loopPath(width, height, hand));
+  path.setAttribute('pathLength', '1');
+  svg.append(path);
+  return svg;
+}
+
+// ── The rows of kana ──────────────────────────────────────────────────
+// group: { key, script, kind, first, name }, from src/hiragana.js by way of
+// the main process. Each row is a toggle button showing its first character.
+
+function pickButton(group, chosen, circleSize, hand) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'pick';
+  button.dataset.group = group.key;
+  button.setAttribute('aria-label', group.name);
+  button.setAttribute('aria-pressed', String(chosen));
+  const kana = document.createElement('span');
+  kana.lang = 'ja';
+  kana.textContent = group.first;
+  button.append(kana, circleMark(...circleSize, hand));
+  return button;
+}
+
+function fillPanels(groups, chosen) {
+  const sizes = {
+    row: [px('--circle'), px('--circle')],
+    dakuten: [px('--circle'), px('--circle')],
+    compound: [px('--circle-wide'), px('--circle-low')]
+  };
+  for (const script of ['hiragana', 'katakana']) {
+    for (const part of document.getElementById(`panel-${script}`).children) {
+      const kind = part.dataset.kind;
+      groups
+        .filter(group => group.script === script && group.kind === kind)
+        .forEach((group, i) => part.append(pickButton(group, chosen.has(group.key), sizes[kind], i)));
+    }
   }
 }
 
-document.querySelectorAll('input[name="group"]').forEach(cb => {
-  cb.addEventListener('change', () => {
-    document.getElementById('group-error').classList.add('hidden');
-  });
+const note = document.getElementById('pick-note');
+
+document.querySelector('.sheet').addEventListener('click', (event) => {
+  const pick = event.target.closest('.pick');
+  if (!pick) return;
+  pick.setAttribute('aria-pressed', String(pick.getAttribute('aria-pressed') !== 'true'));
+  note.textContent = '';
 });
 
-document.getElementById('save-btn').addEventListener('click', async () => {
-  const checked = document.querySelector('input[name="interval"]:checked');
-  if (!checked) return;
-  const interval = parseInt(checked.value, 10);
+// ── Hiragana, Katakana ────────────────────────────────────────────────
 
-  const enabledGroups = [...document.querySelectorAll('input[name="group"]:checked')]
-    .map(cb => cb.value);
+const tabs = [...document.querySelectorAll('[role="tab"]')];
 
-  if (enabledGroups.length === 0) {
-    document.getElementById('group-error').classList.remove('hidden');
+function showTab(chosen) {
+  for (const tab of tabs) {
+    const on = tab === chosen;
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+
+for (const tab of tabs) {
+  tab.addEventListener('click', () => showTab(tab));
+  // The arrow keys move between tabs, as in any list of tabs.
+  tab.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const other = tabs[(tabs.indexOf(tab) + 1) % tabs.length];
+    showTab(other);
+    other.focus();
+  });
+}
+
+// ── Progress ──────────────────────────────────────────────────────────
+// "18 of 30 practiced, 72% right." and "さ, ぬ and き need more work."
+
+function showStats({ stats, total, practiced, accuracy, worstChars }) {
+  const count = document.getElementById('stats-count');
+  const work = document.getElementById('stats-work');
+  work.replaceChildren();
+  if (Object.keys(stats).length === 0) {
+    count.textContent = 'Nothing practiced yet.';
     return;
   }
+  // Nothing judged yet (only skips) means there is no "right" to speak of.
+  const right = accuracy === null ? '' : `, ${Math.round(accuracy * 100)}% right`;
+  count.textContent = `${practiced} of ${total} practiced${right}.`;
 
+  const worst = worstChars.slice(0, 3);
+  if (worst.length === 0) return;
+  worst.forEach(({ character }, i) => {
+    if (i > 0) work.append(i === worst.length - 1 ? ' and ' : ', ');
+    const kana = document.createElement('span');
+    kana.lang = 'ja';
+    kana.textContent = character;
+    work.append(kana);
+  });
+  work.append(worst.length === 1 ? ' needs more work.' : ' need more work.');
+}
+
+// ── Start over ────────────────────────────────────────────────────────
+// It asks in the same place: "Erase all progress? Yes / No".
+
+const startOver = document.getElementById('start-over');
+const confirmBox = document.getElementById('confirm');
+
+function ask(asking) {
+  startOver.hidden = asking;
+  confirmBox.hidden = !asking;
+  // No is the safe answer, so it gets the keyboard.
+  (asking ? document.getElementById('erase-no') : startOver).focus();
+}
+
+startOver.addEventListener('click', () => ask(true));
+document.getElementById('erase-no').addEventListener('click', () => ask(false));
+document.getElementById('erase-yes').addEventListener('click', async () => {
+  await window.api.resetStats();
+  showStats(await window.api.getStats());
+  ask(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !confirmBox.hidden) ask(false);
+});
+
+// ── Save ──────────────────────────────────────────────────────────────
+
+document.getElementById('save').addEventListener('click', async () => {
+  const enabledGroups = [...document.querySelectorAll('.pick[aria-pressed="true"]')]
+    .map(pick => pick.dataset.group);
+  if (enabledGroups.length === 0) {
+    note.textContent = 'Circle at least one row first.';
+    return;
+  }
+  const interval = Number(document.querySelector('input[name="interval"]:checked').value);
   await window.api.saveSettings({ interval, enabledGroups });
   window.close();
 });
 
-let resetPending = false;
-document.getElementById('reset-btn').addEventListener('click', async () => {
-  if (!resetPending) {
-    resetPending = true;
-    document.getElementById('reset-btn').textContent = 'Click again to confirm';
-    return;
-  }
-  await window.api.resetStats();
-  document.getElementById('reset-confirm').classList.remove('hidden');
-  document.getElementById('reset-btn').disabled = true;
-  document.getElementById('reset-btn').textContent = 'Reset all progress';
-  document.getElementById('stat-practiced').textContent = `0 / ${currentTotal}`;
-  document.getElementById('stat-accuracy').textContent = '—';
-  document.getElementById('worst-section').classList.add('hidden');
-  resetPending = false;
-  setTimeout(() => {
-    document.getElementById('reset-confirm').classList.add('hidden');
-  }, 3000);
-});
+// ── Start ─────────────────────────────────────────────────────────────
 
-init();
+async function start() {
+  const [groups, settings, stats] = await Promise.all([
+    window.api.getGroups(),
+    window.api.getSettings(),
+    window.api.getStats()
+  ]);
+  const chosen = new Set(settings.enabledGroups);
+  fillPanels(groups, chosen);
+
+  const number = px('--circle-number');
+  document.querySelectorAll('.interval label')
+    .forEach((label, i) => label.append(circleMark(number, number, i)));
+  const every = document.querySelector(`input[name="interval"][value="${Number(settings.interval)}"]`);
+  (every || document.getElementById('every-10')).checked = true;
+
+  // Open on the script that has something circled.
+  const hiragana = groups.some(group => group.script === 'hiragana' && chosen.has(group.key));
+  showTab(tabs[hiragana ? 0 : 1]);
+  showStats(stats);
+}
+
+start();

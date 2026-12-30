@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   skipCharacter:  (data) => ipcRenderer.invoke('skip-character', data),
   closePopup:     () => ipcRenderer.invoke('close-popup'),
   getSettings:    () => ipcRenderer.invoke('get-settings'),
+  getGroups:      () => ipcRenderer.invoke('get-groups'),
   saveSettings:   (s) => ipcRenderer.invoke('save-settings', s),
   resetStats:     () => ipcRenderer.invoke('reset-stats'),
   getStats:       () => ipcRenderer.invoke('get-stats'),

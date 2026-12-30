@@ -1,220 +1,262 @@
-* { margin: 0; padding: 0; box-sizing: border-box; }
+/* Settings: one sheet, 480 x 700. Like the popup, the marks sit on the paper
+   with nothing around them. Colors, type sizes and line widths come from
+   tokens.css. */
 
 :root {
-  --bg:      #f5ede0;
-  --surface: rgba(255,252,248,0.85);
-  --border:  rgba(200,160,100,0.3);
-  --text:    #3d1f08;
-  --muted:   #7a5030;
-  --accent:  #e8621a;
-  --success: #2a7a44;
-  --danger:  #b83232;
+  --margin: 32px;            /* from the sides of the sheet to the text */
+  --cell-width: 70px;        /* one kana and the room for its circle */
+  --cell-height: 60px;
+  --cell-height-small: 44px; /* the compounds, which are written smaller */
+  --circle: 54px;            /* the circle around one kana */
+  --circle-wide: 62px;       /* around a compound: wider than tall */
+  --circle-low: 40px;
+  --circle-number: 46px;     /* around the minutes */
+  --title-line: 40px;
+  --stats-line: 28px;
+  --face-width: 56px;
+  --face-height: 52px;
 }
 
-html, body {
-  height: 100%;
-  background: linear-gradient(150deg, #f5ede0, #ede0cc) fixed;
-  background-attachment: fixed;
-  color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+/* On a screen too short for the sheet, it scrolls. */
+body { overflow-y: auto; }
+
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-thumb {
+  background: var(--graphite-soft);
+  border: 3px solid var(--paper);
+  border-radius: 5px;
 }
 
-#app {
-  padding: 24px 28px;
+.filters { position: absolute; }
+
+.sheet {
+  position: relative;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 400px;
+  padding: 28px var(--margin) 12px;
 }
 
-h1 {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text);
+p { margin: 0; }
+
+/* ── Title and tabs ──────────────────────────────────────────────── */
+
+.title {
+  margin: 0;
+  font-size: var(--size-title);
+  font-weight: 400;
+  line-height: var(--title-line);
+  white-space: nowrap;
 }
 
-section { display: flex; flex-direction: column; gap: 10px; }
-
-.section-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-
-.radio-group {
+.tabs {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 25px;
+  margin-top: 1px;
 }
 
-.radio-option {
-  display: flex;
-  align-items: center;
-  gap: 0;
+.tab {
+  min-height: var(--hit);
+  color: var(--graphite-soft);
+  font-size: var(--size-action);
+}
+/* The chosen tab is underlined in graphite. */
+.tab[aria-selected="true"] {
+  color: var(--graphite);
+  text-decoration: underline;
+  text-decoration-thickness: var(--focus-width);
+  text-underline-offset: 8px;
 }
 
-.radio-option input[type="radio"] { display: none; }
+/* ── The rows of kana ────────────────────────────────────────────── */
 
-.radio-option label {
-  padding: 7px 16px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--muted);
-  background: var(--surface);
-  transition: all 0.15s;
-  user-select: none;
+/* The circles reach the text margin, so the cells start a little before it. */
+.panel {
+  margin: 16px 0 0 calc((var(--circle) - var(--cell-width)) / 2);
 }
 
-.radio-option input[type="radio"]:checked + label {
-  border-color: var(--accent);
-  background: rgba(232, 98, 26, 0.18);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.radio-option label:hover { border-color: var(--accent); color: var(--text); }
-
-/* Stats */
-.stats-grid {
+.picks {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(6, var(--cell-width));
+  row-gap: 5px;
 }
+.picks + .picks { margin-top: 14px; }
+.picks + .picks-compound { margin-top: 18px; }
+.picks-compound { row-gap: 1px; }
 
-.stat-card {
-  background: var(--surface);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-
-.stat-value {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--text);
+/* A row of kana, shown by its first character. Off: soft graphite. On:
+   graphite, with a red circle around it. */
+.pick {
+  position: relative;
+  width: var(--cell-width);
+  height: var(--cell-height);
+  display: grid;
+  place-items: center;
+  color: var(--graphite-soft);
+  font-size: var(--size-kana);
   line-height: 1;
 }
+.pick[aria-pressed="true"] { color: var(--graphite); }
 
-.stat-label { font-size: 11px; color: var(--muted); margin-top: 3px; }
-
-.worst-list { display: flex; flex-direction: column; gap: 4px; }
-
-.worst-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 5px 10px;
-  background: var(--surface);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border-radius: 6px;
-  font-size: 13px;
+.picks-compound .pick {
+  height: var(--cell-height-small);
+  font-size: var(--size-action);
 }
 
-.worst-item .romaji { font-weight: 600; }
+/* The cells touch, so the focus outline is drawn just inside them. */
+.pick:focus-visible { outline-offset: calc(-1 * var(--focus-width)); }
 
-.worst-item .miss-pct { color: var(--danger); font-weight: 600; font-size: 12px; }
+/* ── The red circle ──────────────────────────────────────────────── */
 
-.worst-item .worst-char {
-  font-family: 'Yu Gothic UI', 'Yu Gothic', 'Hiragino Kaku Gothic ProN',
-               'Meiryo', 'MS PGothic', sans-serif;
-  font-size: 16px;
-  color: var(--text);
+.circle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--circle);
+  height: var(--circle);
+  margin: calc(var(--circle) / -2) 0 0 calc(var(--circle) / -2);
+  overflow: visible;
+  pointer-events: none;
+  filter: url(#pencil-face);
+}
+.picks-compound .circle {
+  width: var(--circle-wide);
+  height: var(--circle-low);
+  margin: calc(var(--circle-low) / -2) 0 0 calc(var(--circle-wide) / -2);
+}
+.interval .circle {
+  width: var(--circle-number);
+  height: var(--circle-number);
+  margin: calc(var(--circle-number) / -2) 0 0 calc(var(--circle-number) / -2);
 }
 
-.no-data { color: var(--muted); font-size: 13px; font-style: italic; }
-
-/* Buttons */
-.btn {
-  padding: 10px 20px;
-  border: none;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s, transform 0.15s;
+/* The path has pathLength="1": a dash of 1 is the whole loop. Off, the dash is
+   pushed a little past its length, so not even its round end shows. On, it is
+   drawn. Being a transition, a quick second click turns it around from where
+   it is. */
+.circle path {
+  fill: none;
+  stroke: var(--red-pencil);
+  stroke-width: var(--line-circle);
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.06;
+  transition: stroke-dashoffset var(--circle-time) var(--circle-ease);
+}
+.pick[aria-pressed="true"] .circle path,
+.interval input:checked + label .circle path {
+  stroke-dashoffset: 0;
 }
 
-.btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
-.btn:active { transform: translateY(0); }
-
-.btn-primary { background: linear-gradient(135deg, #e8621a, #c44a08); color: var(--text); }
-.btn-danger  { background: var(--danger); color: #fff; }
-
-.actions { display: flex; gap: 10px; }
-.actions .btn { flex: 1; }
-
-.divider {
-  height: 1px;
-  background: var(--border);
+@media (prefers-reduced-motion: reduce) {
+  .circle path { transition: none; }
 }
 
-#reset-confirm {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 6px 10px;
-  background: rgba(184, 50, 50, 0.12);
-  border: 1px solid var(--danger);
-  border-radius: 6px;
+/* ── Note under the rows ─────────────────────────────────────────── */
+
+/* Empty unless Save was pressed with nothing circled. Its line is always
+   there, so nothing moves when it speaks. */
+.note {
+  height: 24px;
+  line-height: 24px;
+  font-size: var(--size-secondary);
 }
 
-.hidden { display: none !important; }
+/* ── Ask me every ────────────────────────────────────────────────── */
 
-html, body { overflow-y: auto; }
-
-.group-subheader {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-top: 8px;
-  margin-bottom: 2px;
-}
-
-.group-row { display: flex; align-items: center; }
-
-.group-check {
+.interval {
   display: flex;
   align-items: center;
+  height: 48px;
+  font-size: var(--size-action);
+}
+
+.interval-choices {
+  display: flex;
   gap: 8px;
+  margin: 0 10px 0 12px;
+}
+
+/* Real radio buttons, so the arrow keys work. Only their labels are seen. */
+.interval input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.interval label {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: var(--graphite-soft);
+  font-size: var(--size-interval);
+  line-height: 1;
   cursor: pointer;
-  width: 100%;
-  padding: 3px 0;
+}
+.interval input:checked + label { color: var(--graphite); }
+.interval input:focus-visible + label {
+  outline: var(--focus-width) solid var(--graphite);
+  outline-offset: var(--focus-offset);
 }
 
-.group-check input[type="checkbox"] {
-  width: 14px;
-  height: 14px;
-  accent-color: var(--accent);
-  cursor: pointer;
-  flex-shrink: 0;
+/* ── Progress ────────────────────────────────────────────────────── */
+
+.stats {
+  margin-top: 16px;
+  min-height: calc(2 * var(--stats-line));
+  font-size: var(--size-stats);
+  line-height: var(--stats-line);
 }
 
-.group-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  flex: 1;
+/* ── Start over, Save ────────────────────────────────────────────── */
+
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  min-height: var(--face-height);
 }
 
-.group-count { color: var(--muted); font-weight: 400; }
+.quiet,
+.confirm {
+  color: var(--graphite-soft);
+  font-size: var(--size-secondary);
+}
+.quiet { min-height: var(--hit); }
 
-.group-sample {
-  font-family: 'Yu Gothic UI', 'Yu Gothic', 'Hiragino Kaku Gothic ProN',
-               'Meiryo', 'MS PGothic', sans-serif;
-  font-size: 12px;
-  color: var(--muted);
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.confirm[hidden] { display: none; }
+
+.answer {
+  min-width: var(--hit);
+  min-height: var(--hit);
+  color: var(--graphite);
 }
 
-.group-error {
-  font-size: 12px;
-  color: var(--danger);
-  padding: 4px 0;
+.save {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: var(--size-action);
+}
+
+.face {
+  width: var(--face-width);
+  height: var(--face-height);
+}
+
+/* ── Credit ──────────────────────────────────────────────────────── */
+
+.credit {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--graphite-soft);
+  font-size: var(--size-secondary);
+  line-height: 24px;
 }

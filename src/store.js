@@ -58,6 +58,22 @@ function strokesFor(character) {
   return [...character].map(glyph => STROKES[glyph] || []);
 }
 
+// What Settings shows for each group: the first character of a row stands
+// for the whole row, and its romaji names it ("ka row").
+function groupList() {
+  return Object.entries(GROUPS).map(([key, chars]) => {
+    const [romaji, first] = Object.entries(chars)[0];
+    const plain = key.replace(/^kata_/, '');
+    return {
+      key,
+      script: key.startsWith('kata_') ? 'katakana' : 'hiragana',
+      kind: plain.startsWith('row_') ? 'row' : plain.startsWith('compound_') ? 'compound' : 'dakuten',
+      first,
+      name: `${romaji} row`
+    };
+  });
+}
+
 // The round dedicated to りさ先生: ありがとう, one character at a time. It has the
 // same shape as what pickCharacter() returns, but it is fixed, and nothing
 // about it is ever written to stats or history.
@@ -94,8 +110,10 @@ function summarizeStats(stats, enabledGroups) {
   const totalJudged = all.reduce((sum, s) => sum + judged(s), 0);
   const totalCorrect = all.reduce((sum, s) => sum + s.correct, 0);
 
+  // The characters that need more work: judged at least twice and missed at
+  // least once, the most missed first.
   const worstChars = Object.entries(stats)
-    .filter(([, s]) => judged(s) >= 2)
+    .filter(([, s]) => judged(s) >= 2 && s.incorrect > 0)
     .map(([romaji, s]) => ({
       romaji,
       displayRomaji: romaji.replace(/^kata_/, ''),
@@ -251,5 +269,5 @@ class Store {
 
 module.exports = {
   Store, buildPool, DEFAULT_GROUPS, migrateGroups,
-  missRate, pickWeight, summarizeStats, strokesFor, dedicationRound
+  missRate, pickWeight, summarizeStats, strokesFor, dedicationRound, groupList
 };

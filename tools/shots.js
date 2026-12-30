@@ -409,11 +409,105 @@ const SCENARIOS = {
     await Promise.all([popup.waitForEvent('close'), popup.click('#close').catch(() => {})]);
   },
 
+  // Settings as in docs/design/4-settings.png: six rows circled, 18 of 30
+  // practiced, 72% right, and さ, ぬ and き to work on.
   async settings(run, shot) {
-    const session = await run(saveWith(['row_k', 'kata_row_s']));
+    const practiced = ['i', 'u', 'e', 'o', 'ka', 'ku', 'ke', 'ko', 'shi', 'su', 'ta', 'chi', 'na', 'ga']
+      .map(romaji => [romaji, { shown: 2, correct: 2, incorrect: 0 }]);
+    const stats = Object.fromEntries([
+      ...practiced,                                   // 28 judged, 28 right
+      ['a', { shown: 4, correct: 4, incorrect: 0 }],  // 32 judged, 32 right
+      ['sa', { shown: 7, correct: 1, incorrect: 5 }], // one skip
+      ['nu', { shown: 6, correct: 1, incorrect: 5 }],
+      ['ki', { shown: 6, correct: 2, incorrect: 4 }]  // 50 judged, 36 right
+    ]);
+    const session = await run(saveWith(['row_a', 'row_k', 'row_s', 'row_t', 'row_n', 'dakuten_k'], stats));
     const settings = await session.open('openSettings');
-    await settings.waitForTimeout(400);
+    await settings.waitForSelector('.panel:not([hidden]) .pick');
+    const size = await settings.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight]);
+    // At 150% Windows rounds the frame, and the sheet can come out 2 px taller.
+    check(size[0] === 480 && size[1] >= 700 && size[1] <= 702, `the sheet should be 480 x 700, not ${size[0]} x ${size[1]}`);
+    check(size[2] <= size[1], `the sheet must not scroll at this size: ${size[2]} > ${size[1]}`);
+    check(await settings.textContent('#stats-count') === '18 of 30 practiced, 72% right.', 'the progress sentence');
+    check(await settings.textContent('#stats-work') === 'さ, ぬ and き need more work.', 'the three to work on');
+    check(await settings.locator('.pick').count() === 54, 'one button per group');
+    check(await settings.locator('.pick[aria-pressed="true"]').count() === 6, 'six rows are circled');
+    check(await settings.getAttribute('.pick[data-group="row_k"]', 'aria-label') === 'ka row', 'a row is named by its romaji');
+    check(await settings.isChecked('#every-10'), 'the interval of the save is circled');
     await shot(settings, 'settings');
+
+    // Circle は, and catch the circle while it is being drawn.
+    await settings.click('.pick[data-group="row_h"]');
+    await settings.waitForTimeout(90);
+    await shot(settings, 'settings-circling');
+    check(await settings.getAttribute('.pick[data-group="row_h"]', 'aria-pressed') === 'true', 'a click circles the row');
+
+    // The other tab, with the keyboard, and a compound circled there.
+    await settings.focus('#tab-hiragana');
+    await settings.keyboard.press('ArrowRight');
+    check(await settings.isVisible('#panel-katakana') && await settings.isHidden('#panel-hiragana'), 'the arrow key shows Katakana');
+    await settings.click('.pick[data-group="kata_compound_s"]');
+    await settings.click('.pick[data-group="kata_row_nn"]');
+    await settings.click('label[for="every-20"]');
+    await settings.waitForTimeout(400);
+    await shot(settings, 'settings-katakana');
+
+    await Promise.all([settings.waitForEvent('close'), settings.click('#save').catch(() => {})]);
+    const saved = readSave(session).settings;
+    check(saved.interval === 20, 'Save keeps the interval');
+    check(saved.enabledGroups.join(' ') === 'row_a row_k row_s row_t row_n row_h dakuten_k kata_row_nn kata_compound_s', `Save keeps the circled rows, not ${saved.enabledGroups.join(' ')}`);
+  },
+
+  // No progress yet, one row circled, then none, then all, then Start over.
+  async settingsedges(run, shot) {
+    const session = await run(saveWith(['kata_row_nn']));
+    const settings = await session.open('openSettings');
+    await settings.waitForSelector('.panel:not([hidden]) .pick');
+    check(await settings.isVisible('#panel-katakana'), 'with only katakana circled, Settings opens on Katakana');
+    check(await settings.textContent('#stats-count') === 'Nothing practiced yet.', 'zero stats');
+    await shot(settings, 'settings-one-row');
+
+    // Nothing circled: Save says so and saves nothing.
+    await settings.click('.pick[data-group="kata_row_nn"]');
+    await settings.click('#save');
+    check(await settings.textContent('#pick-note') === 'Circle at least one row first.', 'Save with nothing circled explains itself');
+    await settings.waitForTimeout(400);
+    await shot(settings, 'settings-none');
+    check(readSave(session).settings.enabledGroups.join() === 'kata_row_nn', 'nothing was saved');
+
+    // Everything circled, in both scripts.
+    for (const tab of ['#tab-katakana', '#tab-hiragana']) {
+      await settings.click(tab);
+      for (const pick of await settings.locator('.panel:not([hidden]) .pick').all()) await pick.click();
+    }
+    check(await settings.textContent('#pick-note') === '', 'the note goes away once something is circled');
+    await settings.waitForTimeout(400);
+    await shot(settings, 'settings-all');
+    await settings.click('#tab-katakana');
+    await shot(settings, 'settings-all-katakana');
+    await Promise.all([settings.waitForEvent('close'), settings.click('#save').catch(() => {})]);
+    check(readSave(session).settings.enabledGroups.length === 54, 'all 54 groups saved');
+  },
+
+  // Start over asks in place, and No is the safe answer.
+  async startover(run, shot) {
+    const stats = { ka: { shown: 4, correct: 1, incorrect: 3 }, ki: { shown: 2, correct: 0, incorrect: 0 } };
+    const session = await run(saveWith(['row_k'], stats));
+    const settings = await session.open('openSettings');
+    await settings.waitForSelector('.panel:not([hidden]) .pick');
+    check(await settings.textContent('#stats-count') === '2 of 5 practiced, 25% right.', 'skips are practice but are not judged');
+    check(await settings.textContent('#stats-work') === 'か needs more work.', 'one character to work on');
+    await settings.click('#start-over');
+    check(await settings.evaluate(() => document.activeElement.id) === 'erase-no', 'No gets the keyboard');
+    await shot(settings, 'settings-start-over');
+    await settings.keyboard.press('Escape');
+    check(await settings.isVisible('#start-over') && Object.keys(readSave(session).stats).length === 2, 'Escape answers No');
+    await settings.click('#start-over');
+    await settings.click('#erase-yes');
+    await settings.waitForSelector('#start-over');
+    check(await settings.textContent('#stats-count') === 'Nothing practiced yet.', 'Yes erases the progress');
+    check(Object.keys(readSave(session).stats).length === 0, 'and the save is empty');
+    check(readSave(session).settings.enabledGroups.join() === 'row_k', 'but the settings stay');
   }
 };
 

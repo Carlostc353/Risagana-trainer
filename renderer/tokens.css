@@ -26,6 +26,7 @@
   --size-interval: 30px;
   --size-action: 22px;
   --size-face-label: 20px;
+  --size-stats: 20px;        /* the sentences about progress in Settings */
   --size-secondary: 18px;    /* nothing smaller than this */
 
   /* Pencil lines, in units of the 109-unit character box */
@@ -34,6 +35,7 @@
   --line-outline: 10;
   --outline-opacity: 0.38;
   --line-tally: 4.4;
+  --line-circle: 2.2px;      /* the red circles of Settings, in pixels */
   --pending-opacity: 0.2;    /* strokes of the tally not reached yet */
 
   /* Paper grain */
@@ -83,6 +85,13 @@ body {
 }
 .paper-grain .grain-dark { opacity: var(--grain-dark); }
 .paper-grain .grain-light { opacity: var(--grain-light); }
+
+/* A face is drawn with the pencil filter that each page carries. */
+.face {
+  display: block;
+  flex: none;
+  filter: url(#pencil-face);
+}
 
 button {
   font: inherit;

@@ -253,11 +253,8 @@ body { overflow: hidden; }
 }
 
 .face {
-  display: block;
-  flex: none;
   width: var(--face-width);
   height: var(--face-height);
-  filter: url(#pencil-face);
 }
 
 /* ── End of a round ──────────────────────────────────────────────── */

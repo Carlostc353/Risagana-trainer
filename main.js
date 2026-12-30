@@ -18,7 +18,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const GROUPS = require('./src/hiragana');
-const { buildPool, summarizeStats, dedicationRound } = require('./src/store');
+const { buildPool, summarizeStats, dedicationRound, groupList } = require('./src/store');
 const VALID_ROMAJI = new Set(Object.keys(buildPool(Object.keys(GROUPS))));
 const VALID_INTERVALS = new Set([2, 5, 10, 20]);
 const VALID_GROUP_KEYS = new Set(Object.keys(GROUPS));
@@ -154,11 +154,13 @@ function openSettings() {
   }
 
   settingsWin = new BrowserWindow({
-    width: 400,
-    height: 480,
+    width: 480,
+    height: 700,
+    useContentSize: true,
+    show: false,
     resizable: false,
-    title: 'Risagana Trainer — Settings',
-    backgroundColor: '#faf8f5',
+    title: 'Settings — Risagana Trainer',
+    backgroundColor: '#CDBFA9',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -169,6 +171,14 @@ function openSettings() {
   });
 
   settingsWin.setMenu(null);
+  // The sheet is 480 x 700, set again now that the menu bar is gone. On a
+  // screen too short for it, the window is as tall as fits and the page scrolls.
+  settingsWin.setContentSize(480, 700);
+  const [outerWidth, outerHeight] = settingsWin.getSize();
+  const tallest = screen.getPrimaryDisplay().workAreaSize.height - 40;
+  if (outerHeight > tallest) settingsWin.setSize(outerWidth, tallest);
+  settingsWin.center();
+  settingsWin.show();
   applyWindowSecurity(settingsWin);
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
   const settings = settingsWin;
@@ -196,6 +206,8 @@ ipcMain.handle('close-popup', () => {
 });
 
 ipcMain.handle('get-settings', () => app.store.getSettings());
+
+ipcMain.handle('get-groups', () => groupList());
 
 ipcMain.handle('save-settings', (_, settings) => {
   const interval = Number(settings?.interval);
