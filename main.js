@@ -83,7 +83,8 @@ function applyWindowSecurity(win) {
 }
 
 function showPopup() {
-  if (popupWin) {
+  // A window that is closing still has its variable for a moment.
+  if (popupWin && !popupWin.isDestroyed()) {
     popupWin.focus();
     return;
   }
@@ -111,11 +112,13 @@ function showPopup() {
 
   applyWindowSecurity(popupWin);
   popupWin.loadFile(path.join(__dirname, 'renderer', 'popup.html'));
-  popupWin.on('closed', () => { popupWin = null; });
+  // Only forget the window if no newer one has taken its place meanwhile.
+  const popup = popupWin;
+  popup.on('closed', () => { if (popupWin === popup) popupWin = null; });
 }
 
 function openSettings() {
-  if (settingsWin) {
+  if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.focus();
     return;
   }
@@ -138,7 +141,8 @@ function openSettings() {
   settingsWin.setMenu(null);
   applyWindowSecurity(settingsWin);
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
-  settingsWin.on('closed', () => { settingsWin = null; });
+  const settings = settingsWin;
+  settings.on('closed', () => { if (settingsWin === settings) settingsWin = null; });
 }
 
 // IPC
@@ -155,7 +159,7 @@ ipcMain.handle('skip-character', (_, { romaji }) => {
 });
 
 ipcMain.handle('close-popup', () => {
-  if (popupWin) popupWin.close();
+  if (popupWin && !popupWin.isDestroyed()) popupWin.close();
 });
 
 ipcMain.handle('get-settings', () => app.store.getSettings());
