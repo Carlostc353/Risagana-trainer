@@ -47,6 +47,52 @@ function buildPool(enabledGroups) {
   return pool;
 }
 
+const ALL_CHARS = buildPool(Object.keys(GROUPS));
+
+// "Judged" means answered with Got it or Missed it. A skip is shown but not
+// judged, so it never counts for or against the user.
+function judged(s) {
+  return s.correct + s.incorrect;
+}
+
+function missRate(s) {
+  return judged(s) > 0 ? s.incorrect / judged(s) : 0;
+}
+
+// How likely a character is to be picked: 10 until it has been judged once,
+// then from 1 (never missed) to 10 (always missed).
+function pickWeight(s) {
+  if (!s || judged(s) === 0) return 10;
+  return 1 + missRate(s) * 9;
+}
+
+// The numbers Settings shows. accuracy is null until something has been judged.
+function summarizeStats(stats, enabledGroups) {
+  const enabledChars = buildPool(enabledGroups);
+  const all = Object.values(stats);
+  const totalJudged = all.reduce((sum, s) => sum + judged(s), 0);
+  const totalCorrect = all.reduce((sum, s) => sum + s.correct, 0);
+
+  const worstChars = Object.entries(stats)
+    .filter(([, s]) => judged(s) >= 2)
+    .map(([romaji, s]) => ({
+      romaji,
+      displayRomaji: romaji.replace(/^kata_/, ''),
+      character: ALL_CHARS[romaji] ?? '?',
+      missRate: missRate(s)
+    }))
+    .sort((a, b) => b.missRate - a.missRate)
+    .slice(0, 5);
+
+  return {
+    stats,
+    total: Object.keys(enabledChars).length,
+    practiced: Object.keys(stats).filter(romaji => Object.hasOwn(enabledChars, romaji)).length,
+    accuracy: totalJudged > 0 ? totalCorrect / totalJudged : null,
+    worstChars
+  };
+}
+
 class Store {
   // dataPath: full path of the JSON file that holds the progress.
   constructor(dataPath) {
@@ -154,12 +200,7 @@ class Store {
     const candidates = chars.filter(romaji => !recent.has(romaji));
 
     const stats = this.data.stats;
-    const weights = candidates.map(romaji => {
-      const s = stats[romaji];
-      if (!s || s.shown === 0) return 10;
-      const missRate = s.incorrect / s.shown;
-      return 1 + missRate * 9;
-    });
+    const weights = candidates.map(romaji => pickWeight(stats[romaji]));
 
     const total = weights.reduce((a, b) => a + b, 0);
     let rand = Math.random() * total;
@@ -176,4 +217,7 @@ class Store {
   }
 }
 
-module.exports = { Store, buildPool, DEFAULT_GROUPS, migrateGroups };
+module.exports = {
+  Store, buildPool, DEFAULT_GROUPS, migrateGroups,
+  missRate, pickWeight, summarizeStats
+};

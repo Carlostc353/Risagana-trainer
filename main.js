@@ -9,9 +9,8 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const GROUPS = require('./src/hiragana');
-const { buildPool } = require('./src/store');
-const ALL_CHARS = buildPool(Object.keys(GROUPS));
-const VALID_ROMAJI = new Set(Object.keys(ALL_CHARS));
+const { buildPool, summarizeStats } = require('./src/store');
+const VALID_ROMAJI = new Set(Object.keys(buildPool(Object.keys(GROUPS))));
 const VALID_INTERVALS = new Set([2, 5, 10, 20]);
 const VALID_GROUP_KEYS = new Set(Object.keys(GROUPS));
 
@@ -166,27 +165,8 @@ ipcMain.handle('save-settings', (_, settings) => {
 
 ipcMain.handle('reset-stats', () => app.store.resetStats());
 
-ipcMain.handle('get-stats', () => {
-  const stats = app.store.getStats();
-  const enabledChars = buildPool(app.store.getSettings().enabledGroups);
-  const total = Object.keys(enabledChars).length;
-  const practiced = Object.keys(stats).filter(k => enabledChars[k] !== undefined).length;
-  const totalShown = Object.values(stats).reduce((a, s) => a + s.shown, 0);
-  const totalCorrect = Object.values(stats).reduce((a, s) => a + s.correct, 0);
-
-  const worstChars = Object.entries(stats)
-    .filter(([, s]) => s.shown >= 2)
-    .map(([romaji, s]) => ({
-      romaji,
-      displayRomaji: romaji.replace(/^kata_/, ''),
-      character: ALL_CHARS[romaji] ?? '?',
-      missRate: s.incorrect / s.shown
-    }))
-    .sort((a, b) => b.missRate - a.missRate)
-    .slice(0, 5);
-
-  return { stats, total, practiced, totalShown, totalCorrect, worstChars };
-});
+ipcMain.handle('get-stats', () =>
+  summarizeStats(app.store.getStats(), app.store.getSettings().enabledGroups));
 
 function setupAutoUpdater() {
   autoUpdater.autoDownload = false;

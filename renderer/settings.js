@@ -18,9 +18,9 @@ async function init() {
     cb.checked = groups.includes(cb.value);
   });
 
-  const accuracy = statsData.totalShown > 0
-    ? Math.round((statsData.totalCorrect / statsData.totalShown) * 100) + '%'
-    : '—';
+  const accuracy = statsData.accuracy === null
+    ? '—'
+    : Math.round(statsData.accuracy * 100) + '%';
   document.getElementById('stat-practiced').textContent =
     `${statsData.practiced} / ${statsData.total}`;
   document.getElementById('stat-accuracy').textContent = accuracy;
