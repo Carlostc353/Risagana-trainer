@@ -288,7 +288,7 @@ const SCENARIOS = {
     check((await popup.textContent('.end-words')).includes('back in 10 minutes.'), 'the interval of the save is 10 minutes');
     check(await popup.getAttribute('#tally', 'aria-label') === 'Five characters done', 'the tally is complete');
     await shot(popup, 'end-laughing');
-    await popup.waitForTimeout(1300);
+    await popup.waitForTimeout(1700);
     await shot(popup, 'end');
 
     // Five more starts a new round on the same sheet.
@@ -358,7 +358,7 @@ const SCENARIOS = {
     check(seen.join(' ') === 'a ri ga to u', `the round should be a ri ga to u, not ${seen.join(' ')}`);
     check(await popup.locator('#thanks-word svg').count() === 5, 'five characters in the word');
     check(await popup.locator('#thanks-word svg:nth-child(4) path').count() === 2, 'a blank と is written with its two model strokes');
-    await popup.waitForTimeout(1300);
+    await popup.waitForTimeout(2700);
     await shot(popup, 'dedication');
 
     // This screen does not close by itself.
@@ -377,7 +377,7 @@ const SCENARIOS = {
     }
     await popup.waitForSelector('[data-view="thanks"]');
     check(await popup.locator('#thanks-word path').count() === 3 + 2 + 5 + 2 + 2, 'all blank: the 14 model strokes of ありがとう');
-    await popup.waitForTimeout(1300);
+    await popup.waitForTimeout(2700);
     await shot(popup, 'dedication-blank');
     await pressAndClose(popup, 'Escape');
 

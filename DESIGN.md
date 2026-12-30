@@ -23,6 +23,7 @@ Define once in `renderer/tokens.css`, imported by both windows.
 | `--graphite-soft` | `#4F463C` | secondary text, groups that are off | 5.1 |
 | `--white-pencil` | `#FFFDF8` | the model character, teeth | 1.8, so never text |
 | `--red-pencil` | `#A81F30` | circles around what is chosen | 4.0, so never text |
+| `--logo-red` `--logo-blue` `--logo-yellow` | `#D42A3F` `#1B50B8` `#EFA90A` | り, さ and the rays of the logo, and nothing else | never text |
 
 Type sizes: 84 romaji, 36 kana in Settings and りさ先生, 32 Settings title, 30 interval numbers, 22 actions, 20 face labels and the stats sentences, 18 secondary. Nothing below 18.
 
@@ -62,12 +63,12 @@ The popup is one sheet. `data-view` on `#sheet` says which screen it is (`draw`,
 - The answer buttons sit where "Show me" was, so they only take the first click of a series: a double-click on "Show me" shows the answer and answers nothing. The same holds for "Five more", "Close" and "Write it again".
 
 ### End of a round
-- 正 complete and large, the laughing face large, then: "That's five, four of them right." and "またね, back in 10 minutes." Use the real numbers. If nothing was judged, say "That's five." If none was right: "That's five, none of them right yet."
+- 正 complete and large, the whole logo large (the laughing face, the yellow rays, り and さ), then: "That's five, four of them right." and "またね, back in 10 minutes." Use the real numbers. If nothing was judged, say "That's five." If none was right: "That's five, none of them right yet."
 - "Five more" and "Close". No countdown bar, no disabled buttons. If untouched, close after 20 seconds, and cancel that when the pointer enters the window, a button gets the focus or a key is pressed.
 
 ### Dedication
 - A fixed round whose five characters are あ り が と う.
-- The end screen is different: the user's own five drawings in a vertical column reading ありがとう, りさ先生 to its right, written vertically, and the laughing face. One action: "Write it again".
+- The end screen is different: the user's own five drawings in a vertical column reading ありがとう, りさ先生 to its right, written vertically, and the laughing face with its yellow rays. Here the laugh lets out ありがとう in place of りさ. One action: "Write it again".
 - If a character was left blank, draw its model strokes in graphite so the word is always complete.
 - Opens from a tray item labelled "りさ先生へ", and is the first round after a fresh install: a new install opens it as soon as the app starts. It counts as shown when it opens, not when it is finished.
 - The tray item replaces a practice round that is on the sheet, and "Practice now" replaces the dedication.
@@ -93,13 +94,15 @@ Two glyphs in the same drawing area: the first at `translate(-9 8) scale(.82)`, 
 | Moment | What moves | Timing |
 |---|---|---|
 | Show me | model strokes draw themselves in order | 300 ms each, one after another, `cubic-bezier(.45,0,.3,1)` |
-| End of a round | the face laughs: a small tilt and hop | 500 ms, twice |
+| End of a round | the logo tells its story, in this order: the face laughs once, the three yellow rays burst out, り is written, さ is written | 500, about 290, 400 and 520 ms: 1.6 s in all |
+| Dedication | the face laughs, the rays burst out, and the user's own ありがとう is written, one character after another | 2.5 s in all, 380 ms a character |
 | Circle a group | the red circle is drawn and the kana darkens with it | 220 ms, `cubic-bezier(.23,1,.32,1)` |
 | Take a circle away | the same, backwards | 120 ms |
 
 - The answer buttons work while the model is still being written. Never make the user wait.
 - With `prefers-reduced-motion: reduce`, everything appears finished.
-- The times and curves are tokens: `--write-time`, `--laugh-time`, `--circle-time`, `--uncircle-time` and their `-ease`.
+- The logo is the face **and** what it lets out. Where the face laughs large, りさ (or ありがとう) comes out of it. Never animate the large face alone. The small faces on buttons stay still and alone.
+- The times and curves are tokens: `--write-time`, `--laugh-time`, `--ray-time`, `--logo-stroke`, `--thanks-glyph-time`, `--circle-time`, `--uncircle-time` and their `-ease`.
 - The circle is a CSS transition, so a second click in the middle of it turns back from where it is. Nothing is animated while Settings opens.
 
 ## Sound

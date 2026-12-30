@@ -11,11 +11,7 @@
   --face-height: 69px;
   --tally-size: 58px;
   --tally-size-end: 141px;    /* the finished tally at the end of a round */
-  --face-width-end: 234px;
-  --face-height-end: 219px;
   --words-line: 31px;
-  --face-width-thanks: 168px;
-  --face-height-thanks: 157px;
   --thanks-glyph: 86px;       /* one character of ありがとう */
   --line-thanks: 5;           /* its line, in the 109-unit box */
   --name-line: 40px;
@@ -259,31 +255,75 @@ body { overflow: hidden; }
 
 /* ── End of a round ──────────────────────────────────────────────── */
 
-.end-face {
+/* ── The logo ────────────────────────────────────────────────────── */
+
+/* It tells its story in order: the face laughs, the laugh bursts out in
+   yellow, and it leaves り and then さ on the paper, stroke by stroke.
+   Everything is finished in its own style, and each animation only says where
+   it starts from. */
+.logo {
   position: absolute;
-  left: 126px;
-  top: 130px;
+  overflow: visible;
 }
-.end-face .face {
-  width: var(--face-width-end);
-  height: var(--face-height-end);
+.logo path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logo .line { fill: none; stroke: var(--graphite); stroke-width: 25; }
+.logo .mouth { fill: var(--graphite); stroke: var(--graphite); stroke-width: 25; }
+.logo .teeth { fill: var(--white-pencil); }
+.logo .ray { fill: var(--logo-yellow); stroke: var(--logo-yellow); stroke-width: 8; }
+.logo-ri path { fill: none; stroke: var(--logo-red); stroke-width: 37; }
+.logo-sa path { fill: none; stroke: var(--logo-blue); stroke-width: 35; }
+
+.end-logo { left: 30px; top: 130px; }
+
+/* When each part starts, counted from the beginning of the laugh. The rays
+   overlap the end of it, so they look pushed out by it. */
+.logo {
+  --rays-at: calc(var(--laugh-time) * .7);
+  --ri-at: calc(var(--rays-at) + var(--ray-time) * 1.8);
+  --sa-at: calc(var(--ri-at) + var(--logo-stroke) * 2);
 }
 
-/* The face laughs: a small tilt and a hop, twice. The wrapper moves, so the
-   pencil filter on the face is not worked out again for every frame. */
-.laugh {
+.logo-face {
+  transform-box: fill-box;
   transform-origin: 60% 70%;
-  animation: laugh var(--laugh-time) var(--laugh-ease) 2;
+  animation: laugh var(--laugh-time) var(--laugh-ease) both;
+}
+@keyframes laugh {
+  30% { transform: rotate(-5deg) translateY(-16px); }
+  65% { transform: rotate(4deg); }
 }
 
-@keyframes laugh {
-  30% { transform: rotate(-4deg) translateY(-5px); }
-  65% { transform: rotate(3deg); }
+/* Each ray grows from its thin end, the one next to the mouth. */
+.ray {
+  animation: burst var(--ray-time) var(--circle-ease) both;
+  animation-delay: var(--rays-at);
 }
+.ray:nth-child(1) { transform-origin: 707px 573px; }
+.ray:nth-child(2) { transform-origin: 727px 665px; animation-delay: calc(var(--rays-at) + var(--ray-time) * .4); }
+.ray:nth-child(3) { transform-origin: 710px 751px; animation-delay: calc(var(--rays-at) + var(--ray-time) * .8); }
+@keyframes burst {
+  from { transform: scale(0); }
+}
+
+.logo-ri path,
+.logo-sa path {
+  stroke-dasharray: 1 2;
+  animation: write var(--logo-stroke) var(--write-ease) both;
+}
+.logo-ri path:nth-child(1) { animation-delay: var(--ri-at); }
+.logo-ri path:nth-child(2) { animation-delay: calc(var(--ri-at) + var(--logo-stroke)); }
+.logo-sa path:nth-child(1) { animation-delay: var(--sa-at); }
+/* The last stroke is the longest of the four. */
+.logo-sa path:nth-child(2) { animation-delay: calc(var(--sa-at) + var(--logo-stroke)); animation-duration: calc(var(--logo-stroke) * 1.6); }
 
 @media (prefers-reduced-motion: reduce) {
-  .laugh { animation: none; }
+  .logo-face, .ray, .logo-ri path, .logo-sa path, .thanks-word path { animation: none; }
 }
+
+/* ── The words at the end ────────────────────────────────────────── */
 
 .end-words {
   position: absolute;
@@ -335,17 +375,14 @@ body { overflow: hidden; }
   stroke-width: var(--line-thanks);
   stroke-linecap: round;
   stroke-linejoin: round;
+  /* The laugh lets the word out, one character after another. popup.js gives
+     each line its place: --glyph, and its share of that character's time. */
+  stroke-dasharray: 1 2;
+  animation: write calc(var(--thanks-glyph-time) * var(--share)) var(--write-ease) both;
+  animation-delay: calc(var(--laugh-time) * .7 + var(--ray-time) * 1.8 + var(--thanks-glyph-time) * (var(--glyph) + var(--from)));
 }
 
-.thanks-face {
-  position: absolute;
-  left: 22px;
-  top: 250px;
-}
-.thanks-face .face {
-  width: var(--face-width-thanks);
-  height: var(--face-height-thanks);
-}
+.thanks-logo { left: 18px; top: 236px; }
 
 .actions-thanks {
   bottom: 14px;

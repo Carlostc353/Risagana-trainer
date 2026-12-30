@@ -33,6 +33,15 @@
     <feComposite in="wobbly" in2="grain" operator="in"/>
   </filter>
 
+  <!-- The same pencil for the logo, which is drawn in its own units: one of
+       them is about a third of a pixel. The region is the whole logo. -->
+  <filter id="pencil-logo" filterUnits="userSpaceOnUse" x="190" y="215" width="900" height="720">
+    <feTurbulence type="fractalNoise" baseFrequency="0.28" numOctaves="2" seed="4" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.6" result="wobbly"/>
+    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2.6 2.35" result="grain"/>
+    <feComposite in="wobbly" in2="grain" operator="in"/>
+  </filter>
+
   <!-- The pencil of ありがとう on the last screen of the dedication. It works in
        the 109-unit box of each character, and its region is the whole
        drawing area, so straight lines stay. -->
@@ -117,9 +126,30 @@
 
   <!-- End of a round. The tally above grows and fills in. -->
   <section class="end" data-in="end" aria-labelledby="end-score">
-    <div class="laugh end-face">
-      <img class="face" src="faces/laugh.svg" alt="Risa, laughing" width="234" height="219">
-    </div>
+    <!-- The logo, whole: the face laughs, and the laugh lets りさ out. -->
+    <svg class="logo end-logo" role="img" aria-label="A laughing face, and the laugh says りさ" viewBox="215 240 850 670" width="318" height="251">
+      <g class="logo-face">
+        <g filter="url(#pencil-logo)">
+          <path class="line" d="M241 662C246 566 332 572 367 609"/>
+          <path class="line" d="M494 570C499 478 584 486 621 527"/>
+          <path class="mouth" d="M290 762C420 757 570 702 645 642C652 640 655 646 655 655C657 800 572 886 475 886C396 886 330 822 291 770Z"/>
+          <path class="teeth" d="M322 765C430 755 560 715 628 660C640 662 636 688 618 712C560 790 380 820 322 778C314 772 314 766 322 765Z"/>
+        </g>
+      </g>
+      <g class="logo-rays" filter="url(#pencil-logo)">
+        <path class="ray" d="M703 572L730 474A13 13 0 0 1 755 482L711 575Z"/>
+        <path class="ray" d="M724 662L802 590A13 13 0 0 1 820 612L730 669Z"/>
+        <path class="ray" d="M710 746L816 740A13 13 0 0 1 816 764L710 757Z"/>
+      </g>
+      <g class="logo-ri" filter="url(#pencil-logo)">
+        <path pathLength="1" d="M852 272C818 325 812 372 813 396C815 410 829 407 836 400L861 367"/>
+        <path pathLength="1" d="M945 300C957 430 918 502 838 511"/>
+      </g>
+      <g class="logo-sa" filter="url(#pencil-logo)">
+        <path pathLength="1" d="M876 625L1041 600"/>
+        <path pathLength="1" d="M949 564C966 612 996 660 1027 696C950 676 900 684 901 723C903 770 958 772 1005 769"/>
+      </g>
+    </svg>
     <div class="end-words">
       <p id="end-score"></p>
       <p><span lang="ja">またね</span>, back in <span id="end-minutes"></span> minutes.</p>
@@ -135,9 +165,22 @@
   <section class="thanks" data-in="thanks" aria-labelledby="thanks-name">
     <h1 id="thanks-name" class="thanks-name" lang="ja">りさ先生</h1>
     <div id="thanks-word" class="thanks-word" role="img" aria-label="ありがとう, in your own handwriting"></div>
-    <div class="laugh thanks-face">
-      <img class="face" src="faces/laugh.svg" alt="Risa, laughing" width="168" height="157">
-    </div>
+    <!-- The same laugh, but here what comes out of it is ありがとう. -->
+    <svg class="logo thanks-logo" role="img" aria-label="Risa, laughing" viewBox="215 440 630 470" width="186" height="139">
+      <g class="logo-face">
+        <g filter="url(#pencil-logo)">
+          <path class="line" d="M241 662C246 566 332 572 367 609"/>
+          <path class="line" d="M494 570C499 478 584 486 621 527"/>
+          <path class="mouth" d="M290 762C420 757 570 702 645 642C652 640 655 646 655 655C657 800 572 886 475 886C396 886 330 822 291 770Z"/>
+          <path class="teeth" d="M322 765C430 755 560 715 628 660C640 662 636 688 618 712C560 790 380 820 322 778C314 772 314 766 322 765Z"/>
+        </g>
+      </g>
+      <g class="logo-rays" filter="url(#pencil-logo)">
+        <path class="ray" d="M703 572L730 474A13 13 0 0 1 755 482L711 575Z"/>
+        <path class="ray" d="M724 662L802 590A13 13 0 0 1 820 612L730 669Z"/>
+        <path class="ray" d="M710 746L816 740A13 13 0 0 1 816 764L710 757Z"/>
+      </g>
+    </svg>
     <div class="actions actions-thanks">
       <button id="again" class="action" type="button">Write it again</button>
     </div>

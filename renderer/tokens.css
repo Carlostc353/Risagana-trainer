@@ -18,6 +18,10 @@
   --white-pencil: #FFFDF8;   /* the model character. Never text */
   --red-pencil: #A81F30;     /* circles around what is chosen. Never text */
 
+  --logo-red: #D42A3F;       /* り of the logo, and only there */
+  --logo-blue: #1B50B8;      /* さ */
+  --logo-yellow: #EFA90A;    /* the laugh coming out */
+
   /* Type: one family, one weight */
   --font: 'Zen Kurenaido', 'Yu Kyokasho', cursive;
   --size-romaji: 84px;
@@ -53,7 +57,10 @@
   /* Motion */
   --write-time: 300ms;       /* one stroke of the model */
   --write-ease: cubic-bezier(.45, 0, .3, 1);
-  --laugh-time: 500ms;       /* one laugh of the face. It laughs twice */
+  --laugh-time: 500ms;       /* the face laughs, once */
+  --ray-time: 160ms;         /* one yellow ray coming out of the laugh */
+  --logo-stroke: 200ms;      /* one stroke of りさ in the logo */
+  --thanks-glyph-time: 380ms; /* one character of ありがとう being written */
   --laugh-ease: cubic-bezier(.77, 0, .175, 1);
   --circle-time: 220ms;      /* a red circle being drawn */
   --uncircle-time: 120ms;    /* and being taken away, which is quicker */

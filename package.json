@@ -1,6 +1,6 @@
 {
   "name": "risagana-trainer",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "description": "Learn hiragana through timed popups",
   "author": "Risagana Trainer",
   "main": "main.js",

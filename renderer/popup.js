@@ -314,11 +314,16 @@ function showThanks() {
     svg.setAttribute('aria-hidden', 'true');
     const line = document.createElementNS(SVG, 'g');
     line.setAttribute('filter', 'url(#pencil-thanks)');
-    for (const d of own) {
+    own.forEach((d, n) => {
       const path = document.createElementNS(SVG, 'path');
       path.setAttribute('d', d);
+      // The word is written after the laugh. popup.css times it with these.
+      path.setAttribute('pathLength', '1');
+      path.style.setProperty('--glyph', i);
+      path.style.setProperty('--from', n / own.length);
+      path.style.setProperty('--share', 1 / own.length);
       line.append(path);
-    }
+    });
     svg.append(line);
     return svg;
   });
