@@ -1,17 +1,39 @@
 'use strict';
 
 const fs = require('fs');
-const path = require('path');
-const { app } = require('electron');
 const GROUPS = require('./hiragana');
 
 const HISTORY_SIZE = 5;
 
-const DEFAULT_DATA = {
-  stats: {},
-  settings: { interval: 10, enabledGroups: ['basic'] },
-  history: []
-};
+const ROWS = Object.keys(GROUPS).filter(k => k.startsWith('row_'));
+const KATA_ROWS = Object.keys(GROUPS).filter(k => k.startsWith('kata_row_'));
+const DEFAULT_GROUPS = Object.freeze([...ROWS]);
+
+function defaultData() {
+  return {
+    stats: {},
+    settings: { interval: 10, enabledGroups: [...DEFAULT_GROUPS] },
+    history: []
+  };
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Saves from before the rows know one "basic" group per script. This turns any
+// saved list into groups that exist today. Running it twice changes nothing.
+function migrateGroups(groups) {
+  if (!Array.isArray(groups)) return [...DEFAULT_GROUPS];
+  const result = [];
+  for (const saved of groups) {
+    const keys = saved === 'basic' ? ROWS : saved === 'kata_basic' ? KATA_ROWS : [saved];
+    for (const key of keys) {
+      if (Object.hasOwn(GROUPS, key) && !result.includes(key)) result.push(key);
+    }
+  }
+  return result.length > 0 ? result : [...DEFAULT_GROUPS];
+}
 
 function buildPool(enabledGroups) {
   const pool = {};
@@ -26,30 +48,63 @@ function buildPool(enabledGroups) {
 }
 
 class Store {
-  constructor() {
-    this.dataPath = path.join(app.getPath('userData'), 'hiragana-data.json');
+  // dataPath: full path of the JSON file that holds the progress.
+  constructor(dataPath) {
+    this.dataPath = dataPath;
     this.data = this._load();
   }
 
-  _load() {
-    try {
-      if (fs.existsSync(this.dataPath)) {
-        const data = JSON.parse(fs.readFileSync(this.dataPath, 'utf8'));
-        if (!data.history) {
-          data.history = data.lastShown ? [data.lastShown] : [];
-          delete data.lastShown;
-        }
-        if (data.settings && !data.settings.enabledGroups) {
-          data.settings.enabledGroups = ['basic'];
-        }
-        return data;
-      }
-    } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  // hiragana-data.json -> hiragana-data.<tag>.json, in the same folder.
+  _copyPath(tag) {
+    return this.dataPath.replace(/\.json$/, '') + `.${tag}.json`;
   }
 
-  _save() {
-    fs.writeFileSync(this.dataPath, JSON.stringify(this.data, null, 2), 'utf8');
+  _load() {
+    if (!fs.existsSync(this.dataPath)) return defaultData();
+
+    // A file that is there but cannot be read (locked, no permission) is not
+    // corrupt. The error goes up and nothing is touched.
+    const raw = fs.readFileSync(this.dataPath, 'utf8');
+
+    let data;
+    try {
+      data = JSON.parse(raw);
+      if (!isObject(data)) throw new Error('not an object');
+    } catch (_) {
+      // Unreadable progress: keep a copy of it before starting empty.
+      try { fs.copyFileSync(this.dataPath, this._copyPath('corrupt')); } catch (_) {}
+      return defaultData();
+    }
+
+    // From here on the progress is real. Nothing below may fall back to empty
+    // data: the next save would write that emptiness over the file.
+    if (!isObject(data.stats)) data.stats = {};
+    if (!Array.isArray(data.history)) {
+      data.history = data.lastShown ? [data.lastShown] : [];
+      delete data.lastShown;
+    }
+    data.settings = { ...defaultData().settings, ...(isObject(data.settings) ? data.settings : {}) };
+
+    const saved = data.settings.enabledGroups;
+    data.settings.enabledGroups = migrateGroups(saved);
+    if (JSON.stringify(saved) !== JSON.stringify(data.settings.enabledGroups)) {
+      this._saveMigrated(data);
+    }
+    return data;
+  }
+
+  // Writes the migrated file only once a copy of the original exists. If the
+  // copy or the write fails, the migrated settings stay in memory only.
+  _saveMigrated(data) {
+    try {
+      const backup = this._copyPath('before-rows');
+      if (!fs.existsSync(backup)) fs.copyFileSync(this.dataPath, backup);
+      this._save(data);
+    } catch (_) {}
+  }
+
+  _save(data = this.data) {
+    fs.writeFileSync(this.dataPath, JSON.stringify(data, null, 2), 'utf8');
   }
 
   getStats() { return this.data.stats; }
@@ -85,15 +140,9 @@ class Store {
   }
 
   pickCharacter() {
-    const enabledGroups = this.data.settings.enabledGroups || ['basic'];
-    const pool = buildPool(enabledGroups);
+    let pool = buildPool(this.data.settings.enabledGroups);
+    if (Object.keys(pool).length === 0) pool = buildPool(DEFAULT_GROUPS);
     const chars = Object.keys(pool);
-
-    if (chars.length === 0) {
-      const fallback = Object.keys(GROUPS.basic);
-      const picked = fallback[Math.floor(Math.random() * fallback.length)];
-      return { romaji: picked, character: GROUPS.basic[picked], script: 'hiragana' };
-    }
 
     const history = new Set(this.data.history || []);
     const stats = this.data.stats;
@@ -127,4 +176,4 @@ class Store {
   }
 }
 
-module.exports = { Store, buildPool };
+module.exports = { Store, buildPool, DEFAULT_GROUPS, migrateGroups };

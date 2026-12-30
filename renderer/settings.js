@@ -13,7 +13,7 @@ async function init() {
   const radio = document.querySelector(`input[name="interval"][value="${settings.interval}"]`);
   if (radio) radio.checked = true;
 
-  const groups = settings.enabledGroups || ['basic'];
+  const groups = settings.enabledGroups || [];
   document.querySelectorAll('input[name="group"]').forEach(cb => {
     cb.checked = groups.includes(cb.value);
   });

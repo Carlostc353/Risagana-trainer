@@ -24,7 +24,17 @@ app.whenReady().then(() => {
   ({ Store } = require('./src/store'));
   Scheduler = require('./src/scheduler');
 
-  app.store = new Store();
+  try {
+    app.store = new Store(path.join(app.getPath('userData'), 'hiragana-data.json'));
+  } catch (err) {
+    // Better to stop here than to run without a tray icon or with empty progress.
+    dialog.showErrorBox(
+      'Risagana Trainer',
+      `Your saved progress could not be read, so nothing was changed.\n\n${err.message}`
+    );
+    app.quit();
+    return;
+  }
   app.scheduler = new Scheduler();
 
   setupTray();
@@ -158,8 +168,7 @@ ipcMain.handle('reset-stats', () => app.store.resetStats());
 
 ipcMain.handle('get-stats', () => {
   const stats = app.store.getStats();
-  const enabledGroups = app.store.getSettings().enabledGroups || ['basic'];
-  const enabledChars = buildPool(enabledGroups);
+  const enabledChars = buildPool(app.store.getSettings().enabledGroups);
   const total = Object.keys(enabledChars).length;
   const practiced = Object.keys(stats).filter(k => enabledChars[k] !== undefined).length;
   const totalShown = Object.values(stats).reduce((a, s) => a + s.shown, 0);
