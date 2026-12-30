@@ -2,6 +2,13 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog } =
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
+// In development, RISAGANA_DATA_DIR points the app at another data folder, so
+// visual checks and experiments never touch the real progress. It has to be
+// set before the single-instance lock, which lives in that folder.
+if (!app.isPackaged && process.env.RISAGANA_DATA_DIR) {
+  app.setPath('userData', process.env.RISAGANA_DATA_DIR);
+}
+
 // Prevent multiple instances
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -35,6 +42,9 @@ app.whenReady().then(() => {
     return;
   }
   app.scheduler = new Scheduler();
+  // The tray menu cannot be clicked from a script, so tools/shots.js opens the
+  // windows through here.
+  app.windows = { showPopup, openSettings };
 
   setupTray();
   app.scheduler.start(app.store.getSettings().interval, showPopup);
