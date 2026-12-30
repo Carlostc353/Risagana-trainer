@@ -18,13 +18,14 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const GROUPS = require('./src/hiragana');
-const { buildPool, summarizeStats } = require('./src/store');
+const { buildPool, summarizeStats, dedicationRound } = require('./src/store');
 const VALID_ROMAJI = new Set(Object.keys(buildPool(Object.keys(GROUPS))));
 const VALID_INTERVALS = new Set([2, 5, 10, 20]);
 const VALID_GROUP_KEYS = new Set(Object.keys(GROUPS));
 
 let tray = null;
 let popupWin = null;
+let popupRound = null;   // what the open popup is showing: 'practice' or 'dedication'
 let settingsWin = null;
 let Store, Scheduler;
 
@@ -46,7 +47,7 @@ app.whenReady().then(() => {
   app.scheduler = new Scheduler();
   // The tray menu cannot be clicked from a script, so tools/shots.js opens the
   // windows through here.
-  app.windows = { showPopup, openSettings };
+  app.windows = { showPopup, openSettings, showDedication: () => choosePopup('dedication') };
 
   setupTray();
   app.scheduler.start(app.store.getSettings().interval, showPopup);
@@ -67,8 +68,11 @@ function rebuildMenu() {
   const menu = Menu.buildFromTemplate([
     { label: 'Risagana Trainer', enabled: false },
     { type: 'separator' },
-    { label: 'Practice Now', click: showPopup },
-    { label: 'Settings', click: openSettings },
+    { label: 'Practice Now', click: () => choosePopup('practice') },
+    { label: 'Settings', click: () => openSettings() },
+    { type: 'separator' },
+    // "To Risa-sensei": the round the app is dedicated with.
+    { label: 'りさ先生へ', click: () => choosePopup('dedication') },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]);
@@ -84,12 +88,31 @@ function applyWindowSecurity(win) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
-function showPopup() {
+// The page of a round. The dedication is the same sheet with another round on it.
+function loadRound(win, round) {
+  popupRound = round;
+  if (round === 'dedication') app.store.markDedicationShown();
+  win.loadFile(path.join(__dirname, 'renderer', 'popup.html'),
+    round === 'dedication' ? { query: { round } } : {});
+}
+
+// From the tray: the user asked for this round, so it replaces whatever round
+// is on the sheet.
+function choosePopup(round) {
+  if (popupWin && !popupWin.isDestroyed() && popupRound !== round) loadRound(popupWin, round);
+  showPopup(round);
+}
+
+// From the timer: a popup that is already open is left as it is.
+function showPopup(round = 'practice') {
   // A window that is closing still has its variable for a moment.
   if (popupWin && !popupWin.isDestroyed()) {
     popupWin.focus();
     return;
   }
+
+  // A new install starts with the dedication, once.
+  if (app.store.needsDedication()) round = 'dedication';
 
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
 
@@ -113,7 +136,7 @@ function showPopup() {
   });
 
   applyWindowSecurity(popupWin);
-  popupWin.loadFile(path.join(__dirname, 'renderer', 'popup.html'));
+  loadRound(popupWin, round);
   // Only forget the window if no newer one has taken its place meanwhile.
   const popup = popupWin;
   popup.on('closed', () => {
@@ -154,6 +177,9 @@ function openSettings() {
 
 // IPC
 ipcMain.handle('get-character', () => app.store.pickCharacter());
+
+// The five characters of ありがとう with their strokes. Reading them writes nothing.
+ipcMain.handle('get-dedication', () => dedicationRound());
 
 ipcMain.handle('record-result', (_, { romaji, correct }) => {
   if (!VALID_ROMAJI.has(romaji)) return;

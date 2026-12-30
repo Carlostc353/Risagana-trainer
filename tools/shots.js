@@ -109,6 +109,25 @@ async function playRound(popup, keys) {
   await popup.waitForSelector('[data-view="end"]');
 }
 
+// The model of one character of the dedication as mouse strokes, a little off,
+// as if copied by hand.
+function handwriting(popup, index) {
+  return popup.evaluate(async (i) => {
+    const round = await window.api.getDedication();
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    return round[i].strokes.flat().map((d, stroke) => {
+      path.setAttribute('d', d);
+      const length = path.getTotalLength();
+      const points = [];
+      for (let at = 0; at <= length; at += 5) {
+        const p = path.getPointAtLength(at);
+        points.push([p.x * 0.94 + 4 + Math.sin(at / 9 + stroke) * 1.2, p.y * 0.96 + 3 + Math.cos(at / 7 + stroke) * 1.2]);
+      }
+      return points;
+    });
+  }, index);
+}
+
 function check(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -299,6 +318,84 @@ const SCENARIOS = {
     await again.waitForEvent('close', { timeout: 25000 });
     const waited = Date.now() - started;
     check(waited > 18000 && waited < 23000, `an untouched end screen should close after about 20 s, not ${waited} ms`);
+  },
+
+  // The round dedicated to りさ先生. Matches docs/design/5-dedication.png.
+  async dedication(run, shot) {
+    const before = saveWith(['row_k'], { ka: { shown: 3, correct: 2, incorrect: 1 } });
+    before.history = ['ka', 'ki'];
+    const session = await run(before);
+    const popup = await session.open('showDedication');
+
+    const seen = [];
+    const keys = ['3', '1', '2', '3', '3'];
+    for (let i = 0; i < 5; i++) {
+      await popup.waitForSelector('[data-view="draw"]');
+      await popup.waitForSelector('#romaji:not(:empty)');
+      seen.push(await popup.textContent('#romaji'));
+      if (i !== 3) await draw(popup, await handwriting(popup, i)); // と is left blank
+      if (i === 0) await shot(popup, 'dedication-draw');
+      await popup.keyboard.press('Enter');
+      await popup.keyboard.press(keys[i]);
+    }
+    await popup.waitForSelector('[data-view="thanks"]');
+    check(seen.join(' ') === 'a ri ga to u', `the round should be a ri ga to u, not ${seen.join(' ')}`);
+    check(await popup.locator('#thanks-word svg').count() === 5, 'five characters in the word');
+    check(await popup.locator('#thanks-word svg:nth-child(4) path').count() === 2, 'a blank と is written with its two model strokes');
+    await popup.waitForTimeout(1300);
+    await shot(popup, 'dedication');
+
+    // This screen does not close by itself.
+    await popup.waitForTimeout(21000);
+    check(!popup.isClosed(), 'the last screen of the dedication must stay open');
+
+    // Write it again, this time drawing nothing: the word is still whole.
+    await popup.click('#again');
+    await popup.waitForSelector('[data-view="draw"]');
+    check(await popup.textContent('#romaji') === 'a', 'Write it again starts at あ');
+    check(await popup.getAttribute('#tally', 'aria-label') === 'Character 1 of 5', 'and at the first stroke of the tally');
+    for (let i = 0; i < 5; i++) {
+      await popup.waitForSelector('[data-view="draw"]');
+      await popup.keyboard.press('Enter');
+      await popup.keyboard.press('2');
+    }
+    await popup.waitForSelector('[data-view="thanks"]');
+    check(await popup.locator('#thanks-word path').count() === 3 + 2 + 5 + 2 + 2, 'all blank: the 14 model strokes of ありがとう');
+    await popup.waitForTimeout(1300);
+    await shot(popup, 'dedication-blank');
+    await pressAndClose(popup, 'Escape');
+
+    const after = readSave(session);
+    check(JSON.stringify(after.stats) === JSON.stringify(before.stats), 'the dedication must not touch stats');
+    check(JSON.stringify(after.history) === JSON.stringify(before.history), 'the dedication must not touch history');
+  },
+
+  // A new install starts with the dedication, once. And the tray can change
+  // the round on an open sheet, while the timer cannot.
+  async firstrun(run) {
+    const session = await run(); // no save at all
+    let popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    check(popup.url().includes('round=dedication') && await popup.textContent('#romaji') === 'a', 'the first popup of a new install is the dedication');
+    await pressAndClose(popup, 'Escape');
+
+    popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    check(!popup.url().includes('round=dedication'), 'the dedication opens by itself only once');
+
+    await session.app.evaluate(({ app }) => app.windows.showDedication());
+    await popup.waitForURL(/round=dedication/);
+    await popup.waitForSelector('#romaji:not(:empty)');
+    check(await popup.textContent('#romaji') === 'a', 'the tray item puts the dedication on the open sheet');
+
+    await session.app.evaluate(({ app }) => app.windows.showPopup());
+    await popup.waitForTimeout(500);
+    check(popup.url().includes('round=dedication'), 'the timer must not replace an open round');
+    await pressAndClose(popup, 'Escape');
+
+    const save = readSave(session);
+    check(save.dedicationShown === true, 'the save remembers that the dedication was shown');
+    check(save.history.length === 1 && Object.keys(save.stats).length === 0, 'only the one practice pick was saved');
   },
 
   // Escape and the close button both close the popup.

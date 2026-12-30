@@ -2,6 +2,9 @@
 
 // One round: five characters, each drawn and then compared with its model,
 // and a last screen that says how it went.
+//
+// The dedication is the same sheet with a fixed round, ありがとう, and its own
+// last screen. Nothing about it is saved.
 
 const ROUND_SIZE = 5;
 const END_STAYS = 20000;   // the end screen closes by itself after this, if untouched
@@ -23,9 +26,13 @@ const ink = document.getElementById('ink');
 let index = 0;         // which character of the round, from 0
 let answers = [];      // 'got', 'missed' or 'skip', one per character
 let current = null;    // { romaji, character, script, strokes }
-let view = 'draw';     // 'draw', then 'compare', and 'end' after the fifth
+let view = 'draw';     // 'draw', then 'compare', and 'end' or 'thanks' after the fifth
 let busy = false;      // true while an answer is saved and the next one loads
 let closeTimer = null;
+
+const dedication = new URLSearchParams(location.search).get('round') === 'dedication';
+let fixedRound = null; // dedication only: its five characters
+let drawings = [];     // dedication only: what was drawn for each, as path data
 
 // ── Drawing ───────────────────────────────────────────────────────────
 // The drawing is a list of SVG paths, one per stroke, in the same units as
@@ -136,7 +143,7 @@ function showTally(done, label) {
 }
 
 async function nextCharacter() {
-  current = await window.api.getCharacter();
+  current = dedication ? fixedRound[index] : await window.api.getCharacter();
   ink.replaceChildren();
   modelOutline.replaceChildren();
   modelLine.replaceChildren();
@@ -148,12 +155,14 @@ async function nextCharacter() {
   busy = false;
 }
 
-function startRound() {
+async function startRound() {
   clearTimeout(closeTimer);
   index = 0;
   answers = [];
+  drawings = [];
   busy = true;
-  return nextCharacter();
+  if (dedication && !fixedRound) fixedRound = await window.api.getDedication();
+  await nextCharacter();
 }
 
 // The drawing stays where it is, and the model is written underneath it.
@@ -169,7 +178,10 @@ function showAnswer() {
 async function judge(answer) {
   if (view !== 'compare' || busy) return;
   busy = true;
-  if (answer === 'skip') {
+  if (dedication) {
+    // Kept for the last screen, and nowhere else.
+    drawings.push([...ink.children].map(path => path.getAttribute('d')));
+  } else if (answer === 'skip') {
     await window.api.skipCharacter({ romaji: current.romaji });
   } else {
     await window.api.recordResult({ romaji: current.romaji, correct: answer === 'got' });
@@ -178,6 +190,8 @@ async function judge(answer) {
   index++;
   if (index < ROUND_SIZE) {
     await nextCharacter();
+  } else if (dedication) {
+    showThanks();
   } else {
     await showEnd();
   }
@@ -207,6 +221,32 @@ async function showEnd() {
   closeTimer = setTimeout(() => window.api.closePopup(), END_STAYS);
 }
 
+// ── The dedication ────────────────────────────────────────────────────
+// ありがとう, top to bottom, made of the five drawings. This screen does not
+// close by itself.
+
+function showThanks() {
+  const glyphs = fixedRound.map((character, i) => {
+    // A character left blank is written with its model, so the word is whole.
+    const own = drawings[i].length > 0 ? drawings[i] : character.strokes.flat();
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 109 109');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(SVG, 'g');
+    line.setAttribute('filter', 'url(#pencil-thanks)');
+    for (const d of own) {
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', d);
+      line.append(path);
+    }
+    svg.append(line);
+    return svg;
+  });
+  document.getElementById('thanks-word').replaceChildren(...glyphs);
+  showView('thanks');
+  busy = false;
+}
+
 function stay() { clearTimeout(closeTimer); }
 document.documentElement.addEventListener('mouseenter', stay);
 document.addEventListener('focusin', stay);
@@ -220,6 +260,7 @@ document.getElementById('skip').addEventListener('click', () => judge('skip'));
 document.getElementById('got').addEventListener('click', () => judge('got'));
 document.getElementById('more').addEventListener('click', startRound);
 document.getElementById('done').addEventListener('click', () => window.api.closePopup());
+document.getElementById('again').addEventListener('click', startRound);
 document.getElementById('close').addEventListener('click', () => window.api.closePopup());
 
 // Enter shows the answer, then 1 is Missed it, 2 is Skip, 3 is Got it.

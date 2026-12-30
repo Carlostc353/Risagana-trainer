@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   getCharacter:   () => ipcRenderer.invoke('get-character'),
+  getDedication:  () => ipcRenderer.invoke('get-dedication'),
   recordResult:   (data) => ipcRenderer.invoke('record-result', data),
   skipCharacter:  (data) => ipcRenderer.invoke('skip-character', data),
   closePopup:     () => ipcRenderer.invoke('close-popup'),

@@ -14,6 +14,12 @@
   --face-width-end: 234px;
   --face-height-end: 219px;
   --words-line: 31px;
+  --face-width-thanks: 168px;
+  --face-height-thanks: 157px;
+  --thanks-glyph: 86px;       /* one character of ありがとう */
+  --line-thanks: 5;           /* its line, in the 109-unit box */
+  --name-line: 40px;
+  --name-gap: 4px;            /* between the characters of りさ先生 */
   --close-mark: 14px;
   --line-close: 1.3;          /* in the 16-unit box of the mark */
 }
@@ -31,7 +37,8 @@ body { overflow: hidden; }
    other screen it is not there. */
 [data-view="draw"] [data-in]:not([data-in~="draw"]),
 [data-view="compare"] [data-in]:not([data-in~="compare"]),
-[data-view="end"] [data-in]:not([data-in~="end"]) {
+[data-view="end"] [data-in]:not([data-in~="end"]),
+[data-view="thanks"] [data-in]:not([data-in~="thanks"]) {
   display: none;
 }
 
@@ -295,4 +302,55 @@ body { overflow: hidden; }
   bottom: 14px;
   padding: 0 20px;
   align-items: center;
+}
+
+/* ── The dedication ──────────────────────────────────────────────── */
+
+/* りさ先生, written downwards, and to its left ありがとう in the user's hand. */
+.thanks-name {
+  position: absolute;
+  top: 42px;
+  right: 30px;
+  margin: 0;
+  writing-mode: vertical-rl;
+  font-size: var(--size-kana);
+  font-weight: 400;
+  line-height: var(--name-line);
+  letter-spacing: var(--name-gap);
+}
+
+.thanks-word {
+  position: absolute;
+  top: 50px;
+  right: 88px;
+  display: flex;
+  flex-direction: column;
+}
+.thanks-word svg {
+  display: block;
+  width: var(--thanks-glyph);
+  height: var(--thanks-glyph);
+  overflow: visible;
+}
+.thanks-word path {
+  fill: none;
+  stroke: var(--graphite);
+  stroke-width: var(--line-thanks);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.thanks-face {
+  position: absolute;
+  left: 22px;
+  top: 250px;
+}
+.thanks-face .face {
+  width: var(--face-width-thanks);
+  height: var(--face-height-thanks);
+}
+
+.actions-thanks {
+  bottom: 14px;
+  padding: 0 18px;
 }

@@ -14,7 +14,9 @@ function defaultData() {
   return {
     stats: {},
     settings: { interval: 10, enabledGroups: [...DEFAULT_GROUPS] },
-    history: []
+    history: [],
+    // A new install starts with the round dedicated to りさ先生, once.
+    dedicationShown: false
   };
 }
 
@@ -54,6 +56,18 @@ const ALL_CHARS = buildPool(Object.keys(GROUPS));
 // writing order. きゃ has two glyphs, so it gives two lists.
 function strokesFor(character) {
   return [...character].map(glyph => STROKES[glyph] || []);
+}
+
+// The round dedicated to りさ先生: ありがとう, one character at a time. It has the
+// same shape as what pickCharacter() returns, but it is fixed, and nothing
+// about it is ever written to stats or history.
+const DEDICATION = ['a', 'ri', 'ga', 'to', 'u'];
+
+function dedicationRound() {
+  return DEDICATION.map(romaji => {
+    const character = ALL_CHARS[romaji];
+    return { romaji, character, script: 'hiragana', strokes: strokesFor(character) };
+  });
 }
 
 // "Judged" means answered with Got it or Missed it. A skip is shown but not
@@ -137,6 +151,9 @@ class Store {
       delete data.lastShown;
     }
     data.settings = { ...defaultData().settings, ...(isObject(data.settings) ? data.settings : {}) };
+    // A save from before the dedication existed belongs to someone who already
+    // uses the app: the dedication does not open by itself for them.
+    if (typeof data.dedicationShown !== 'boolean') data.dedicationShown = true;
 
     const saved = data.settings.enabledGroups;
     data.settings.enabledGroups = migrateGroups(saved);
@@ -162,6 +179,13 @@ class Store {
 
   getStats() { return this.data.stats; }
   getSettings() { return this.data.settings; }
+
+  needsDedication() { return this.data.dedicationShown === false; }
+
+  markDedicationShown() {
+    this.data.dedicationShown = true;
+    this._save();
+  }
 
   recordResult(romaji, correct) {
     if (!this.data.stats[romaji]) {
@@ -227,5 +251,5 @@ class Store {
 
 module.exports = {
   Store, buildPool, DEFAULT_GROUPS, migrateGroups,
-  missRate, pickWeight, summarizeStats, strokesFor
+  missRate, pickWeight, summarizeStats, strokesFor, dedicationRound
 };
