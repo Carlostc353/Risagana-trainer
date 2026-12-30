@@ -18,15 +18,21 @@ Before you edit, explain the plan to me in plain Spanish, including what a data 
 
 ## 2. The redesign
 
-```
-/design-pipeline desde 2
+Type this line by hand. A slash command does not run when it is inside pasted text:
+
+`/design-pipeline desde 2 siguiendo las notas de la sección 2 de PROMPTS.md`
+
+### Notes for this run
 
 The direction in DESIGN.md is approved. PRODUCT.md and DESIGN.md win over every skill. For this project:
+
 - Vanilla JS and plain CSS. No Tailwind, GSAP, React or any new runtime dependency.
 - docs/design/prototype.dc.html is a working reference for the drawing, the pencil filters, the stroke animation and the ありがとう round. Port its ideas, not its code: it runs on another framework and uses inline styles, which our CSP blocks.
-- For checks, follow the Verification section of DESIGN.md. No mobile, no dark mode.
+- get-character already returns strokes, one list per glyph. The dedication round gets its strokes the same way, but must never write to stats or history.
+- The pencil cursor is blocked today because it uses a data: image. Use a real image file from src/ and don't loosen the CSP.
+- The toned paper color is intentional. For design hook findings, fix the real ones. If one contradicts DESIGN.md, leave it and tell me. Don't add ignores without asking.
+- For checks, follow the Verification section of DESIGN.md. No mobile, no dark mode. Use a temporary data folder, never my real progress. npm test must stay green.
 - Work in this order and commit after each: tokens, font and paper; popup draw and compare; end of a round; dedication and its tray item; Settings.
-- After the popup is done, stop and let me try it before you go on.
+- After "popup draw and compare", stop, show me screenshots and let me try it before you go on.
 - At the end, update CLAUDE.md, README.md (new screenshots and the KanjiVG credit) and tell me what you left out.
 - Don't bump the version, tag or push. I'll decide the release.
-```

@@ -1,29 +1,40 @@
 # Risagana Trainer
 
-A lightweight Windows desktop app that teaches you hiragana and katakana through timed drawing practice. A small floating popup appears on a schedule you set — you draw the character with your mouse, reveal the answer, and self-evaluate.
-
-## Features
-
-- **Session mode** — each popup runs 5 characters in a row with a progress indicator; the window stays open between characters
-- Timed popups every 2, 5, 10, or 20 minutes
-- Draw hiragana or katakana on a canvas with your mouse — a script label tells you which
-- Self-evaluate with **Got it ✓** / **Missed it ✗** / **Skip**
-- Weighted practice — characters you miss appear more often
-- Per-character progress stats saved between sessions
-- Runs silently in the system tray between popups
-- **208 characters** across 34 groups — mix hiragana and katakana freely, enable only what you want to practice:
-  - Hiragana: Basic (46), Dakuten K/S/T/H (5 each), Handakuten (5), Compounds K/S/T/N/H/M/R/G/J/B/P (3 each)
-  - Katakana: same 17 groups mirroring hiragana
+A small Windows app for learning to write hiragana and katakana by hand. Every few minutes a sheet of sketch paper appears in the corner of the screen and asks for five characters. You draw each one, the app writes it under your drawing stroke by stroke, and you say how it went.
 
 ## Screenshots
 
-| Drawing prompt | Filled canvas | Result |
+| Draw | Compare | End of a round |
 |---|---|---|
-| ![Blank popup](screenshots/BlankPopUp.jpeg) | ![Filled popup](screenshots/FilledPopUp.jpeg) | ![After options](screenshots/AfterPopUpOptions.jpeg) |
+| ![き drawn by hand under the prompt "ki"](screenshots/1-draw.jpg) | ![The model written under the drawing](screenshots/2-compare.jpg) | ![The tally complete and the face laughing](screenshots/3-end.jpg) |
 
-| Settings | Progress stats |
+| Settings | ありがとう |
 |---|---|
-| ![Settings](screenshots/Settings1.jpeg) | ![Settings progress](screenshots/Settings2.jpeg) |
+| ![Kana rows circled in red pencil](screenshots/4-settings.jpg) | ![ありがとう written with the user's own drawings](screenshots/5-dedication.jpg) |
+
+## How it works
+
+- **Five characters a round.** The 正 in the corner gets one stroke for each.
+- **Draw** with the mouse or a pen, anywhere on the sheet.
+- **Show me** writes the character under your drawing, in its real stroke order, so you can compare the two.
+- **Got it**, **Missed it** or **Skip.** You are the judge. A skip is never counted against you.
+- Characters you miss come back more often.
+- **Circle what you want to practice**, row by row: あ か さ た な…, then が ざ だ ば ぱ, then きゃ しゃ ちゃ…, for hiragana and for katakana. That is 54 rows and 208 characters.
+- A round every 2, 5, 10 or 20 minutes. The sheet arrives without taking the keyboard from what you are typing.
+- Between rounds the app waits in the system tray. Its menu has **Practice now**, **Settings**, **りさ先生へ** and **Quit**.
+- Your progress is saved on your computer and survives updates.
+
+### Keyboard
+
+Click the sheet first if it arrived on its own.
+
+| Key | What it does |
+|---|---|
+| Enter | Show me |
+| 1 | Missed it |
+| 2 | Skip |
+| 3 | Got it |
+| Escape | Close the sheet |
 
 ## Install
 
@@ -48,6 +59,26 @@ npm start
 
 Requires [Node.js](https://nodejs.org) v18 or later.
 
+To try the app without touching your saved progress, give it another data folder first (PowerShell):
+
+```powershell
+$env:RISAGANA_DATA_DIR = "$env:TEMP\risagana-try"; npm start
+```
+
+## Tests and visual checks
+
+```bash
+npm test
+```
+
+runs the tests of the data layer with Node's built-in test runner. They do not need Electron.
+
+```bash
+node tools/shots.js <out-folder> [scale] [scenario ...]
+```
+
+starts the real app on a temporary data folder, plays every screen and saves a screenshot of each. `scale` is the Windows display scaling to imitate: `1` for 100%, `1.5` for 150%.
+
 ## Build the installer locally
 
 ```bash
@@ -59,5 +90,10 @@ Produces `dist/Risagana-Trainer-Setup-x.x.x.exe`. Bump the `"version"` field in 
 ## Tech
 
 - [Electron](https://www.electronjs.org/) — desktop shell
-- Vanilla JS, no frameworks
+- Vanilla JS and plain CSS, no frameworks
 - [electron-builder](https://www.electron.build/) — packaging & installer
+
+## Credits
+
+- **Stroke order:** the handwritten form of every character comes from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel, used under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The data is in `src/strokes.js`, which stays under that license.
+- **Typeface:** [Zen Kurenaido](https://fonts.google.com/specimen/Zen+Kurenaido), under the SIL Open Font License (`renderer/fonts/OFL.txt`).
