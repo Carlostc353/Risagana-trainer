@@ -5,6 +5,8 @@ const GROUPS = require('./hiragana');
 const STROKES = require('./strokes');
 
 const HISTORY_SIZE = 5;
+const INTERVALS = [2, 5, 10, 20]; // minutes between popups
+const DEFAULT_INTERVAL = 10;
 
 const ROWS = Object.keys(GROUPS).filter(k => k.startsWith('row_'));
 const KATA_ROWS = Object.keys(GROUPS).filter(k => k.startsWith('kata_row_'));
@@ -13,7 +15,7 @@ const DEFAULT_GROUPS = Object.freeze([...ROWS]);
 function defaultData() {
   return {
     stats: {},
-    settings: { interval: 10, enabledGroups: [...DEFAULT_GROUPS] },
+    settings: { interval: DEFAULT_INTERVAL, enabledGroups: [...DEFAULT_GROUPS] },
     history: [],
     // A new install starts with the round dedicated to りさ先生, once.
     dedicationShown: false
@@ -36,6 +38,31 @@ function migrateGroups(groups) {
     }
   }
   return result.length > 0 ? result : [...DEFAULT_GROUPS];
+}
+
+// A save file can hold odd things: an older version wrote it, or someone
+// edited it. These two turn what is there into what the app counts on.
+
+// How many times, as a whole number that is not negative.
+function count(value) {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// Every entry gets its three counts. What is not an entry at all is dropped.
+function cleanStats(stats) {
+  return Object.fromEntries(Object.entries(stats)
+    .filter(([, s]) => isObject(s))
+    .map(([romaji, s]) => [romaji, {
+      shown: count(s.shown), correct: count(s.correct), incorrect: count(s.incorrect)
+    }]));
+}
+
+// The interval the app offers that is nearest to the saved one.
+function nearestInterval(value) {
+  const minutes = typeof value === 'string' ? Number(value) : value;
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes <= 0) return DEFAULT_INTERVAL;
+  return INTERVALS.reduce((best, i) => (Math.abs(i - minutes) < Math.abs(best - minutes) ? i : best));
 }
 
 function buildPool(enabledGroups) {
@@ -113,11 +140,11 @@ function summarizeStats(stats, enabledGroups) {
   // The characters that need more work: judged at least twice and missed at
   // least once, the most missed first.
   const worstChars = Object.entries(stats)
-    .filter(([, s]) => judged(s) >= 2 && s.incorrect > 0)
+    .filter(([romaji, s]) => Object.hasOwn(ALL_CHARS, romaji) && judged(s) >= 2 && s.incorrect > 0)
     .map(([romaji, s]) => ({
       romaji,
       displayRomaji: romaji.replace(/^kata_/, ''),
-      character: ALL_CHARS[romaji] ?? '?',
+      character: ALL_CHARS[romaji],
       missRate: missRate(s)
     }))
     .sort((a, b) => b.missRate - a.missRate)
@@ -163,7 +190,7 @@ class Store {
 
     // From here on the progress is real. Nothing below may fall back to empty
     // data: the next save would write that emptiness over the file.
-    if (!isObject(data.stats)) data.stats = {};
+    data.stats = isObject(data.stats) ? cleanStats(data.stats) : {};
     if (!Array.isArray(data.history)) {
       data.history = data.lastShown ? [data.lastShown] : [];
       delete data.lastShown;
@@ -172,6 +199,7 @@ class Store {
     // A save from before the dedication existed belongs to someone who already
     // uses the app: the dedication does not open by itself for them.
     if (typeof data.dedicationShown !== 'boolean') data.dedicationShown = true;
+    data.settings.interval = nearestInterval(data.settings.interval);
 
     const saved = data.settings.enabledGroups;
     data.settings.enabledGroups = migrateGroups(saved);
@@ -268,6 +296,6 @@ class Store {
 }
 
 module.exports = {
-  Store, buildPool, DEFAULT_GROUPS, migrateGroups,
+  Store, buildPool, DEFAULT_GROUPS, INTERVALS, migrateGroups,
   missRate, pickWeight, summarizeStats, strokesFor, dedicationRound, groupList
 };
