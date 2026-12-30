@@ -99,7 +99,7 @@ function showPopup() {
     alwaysOnTop: true,
     resizable: false,
     skipTaskbar: true,
-    backgroundColor: '#f0e6d3',
+    backgroundColor: '#CDBFA9',
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

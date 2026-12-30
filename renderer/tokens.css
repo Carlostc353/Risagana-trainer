@@ -1,0 +1,97 @@
+/* Croquera: a sheet of toned sketch paper. See DESIGN.md.
+   Every color, size and line width of the app is defined here, once, and both
+   windows import this file. */
+
+@font-face {
+  font-family: 'Zen Kurenaido';
+  src: url('fonts/ZenKurenaido.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+:root {
+  /* Color */
+  --paper: #CDBFA9;          /* the sheet */
+  --graphite: #2B2724;       /* text, the user's line, faces */
+  --graphite-soft: #4F463C;  /* secondary text, groups that are off */
+  --white-pencil: #FFFDF8;   /* the model character. Never text */
+  --red-pencil: #A81F30;     /* circles around what is chosen. Never text */
+
+  /* Type: one family, one weight */
+  --font: 'Zen Kurenaido', 'Yu Kyokasho', cursive;
+  --size-romaji: 84px;
+  --size-kana: 36px;
+  --size-title: 32px;
+  --size-interval: 30px;
+  --size-action: 22px;
+  --size-face-label: 20px;
+  --size-secondary: 18px;    /* nothing smaller than this */
+
+  /* Pencil lines, in units of the 109-unit character box */
+  --line-user: 2.5;
+  --line-model: 8.5;
+  --line-outline: 10;
+  --outline-opacity: 0.38;
+  --line-tally: 4.4;
+  --pending-opacity: 0.2;    /* strokes of the tally not reached yet */
+
+  /* Paper grain */
+  --grain-dark: 0.34;
+  --grain-light: 0.22;
+
+  /* Space */
+  --edge: 24px;              /* distance from the edge of the sheet */
+  --hit: 44px;               /* smallest area that takes a click */
+
+  /* Keyboard focus */
+  --focus-width: 2px;
+  --focus-offset: 4px;
+
+  /* Motion */
+  --write-time: 300ms;       /* one stroke of the model */
+  --write-ease: cubic-bezier(.45, 0, .3, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--graphite);
+  font-family: var(--font);
+  font-size: var(--size-secondary);
+  font-weight: 400;
+  user-select: none;
+}
+
+/* Two layers of grain over the whole window, one dark and one light. Static. */
+.paper-grain {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.paper-grain .grain-dark { opacity: var(--grain-dark); }
+.paper-grain .grain-light { opacity: var(--grain-light); }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--graphite);
+  outline-offset: var(--focus-offset);
+}
+
+.hidden { display: none !important; }
