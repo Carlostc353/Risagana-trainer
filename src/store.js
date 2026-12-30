@@ -15,7 +15,7 @@ const DEFAULT_GROUPS = Object.freeze([...ROWS]);
 function defaultData() {
   return {
     stats: {},
-    settings: { interval: DEFAULT_INTERVAL, enabledGroups: [...DEFAULT_GROUPS] },
+    settings: { interval: DEFAULT_INTERVAL, enabledGroups: [...DEFAULT_GROUPS], pencilSound: true },
     history: [],
     // A new install starts with the round dedicated to りさ先生, once.
     dedicationShown: false
@@ -200,6 +200,9 @@ class Store {
     // uses the app: the dedication does not open by itself for them.
     if (typeof data.dedicationShown !== 'boolean') data.dedicationShown = true;
     data.settings.interval = nearestInterval(data.settings.interval);
+    // The pencil sounds unless the user turned it off. A save from before the
+    // setting existed gets it on from the defaults above.
+    if (typeof data.settings.pencilSound !== 'boolean') data.settings.pencilSound = true;
 
     const saved = data.settings.enabledGroups;
     data.settings.enabledGroups = migrateGroups(saved);

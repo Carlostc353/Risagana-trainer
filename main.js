@@ -252,7 +252,12 @@ ipcMain.handle('save-settings', (_, settings) => {
   const enabledGroups = incoming.filter(k => VALID_GROUP_KEYS.has(k));
   if (enabledGroups.length === 0) return;
 
-  app.store.saveSettings({ interval, enabledGroups });
+  // Anything but a plain true or false leaves the sound as it was.
+  const pencilSound = typeof settings.pencilSound === 'boolean'
+    ? settings.pencilSound
+    : app.store.getSettings().pencilSound;
+
+  app.store.saveSettings({ interval, enabledGroups, pencilSound });
   app.scheduler.restart(interval, showPopup);
 });
 

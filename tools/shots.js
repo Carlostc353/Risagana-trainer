@@ -23,7 +23,8 @@ async function launch(scale, save) {
 
   const app = await _electron.launch({
     executablePath: require('electron'),
-    args: [ROOT, `--force-device-scale-factor=${scale}`],
+    // Muted: the pencil sound is measured inside the page, not played.
+    args: [ROOT, `--force-device-scale-factor=${scale}`, '--mute-audio'],
     env: { ...process.env, RISAGANA_DATA_DIR: dataDir }
   });
 
@@ -476,6 +477,127 @@ const SCENARIOS = {
     await shot(popup, 'doubleclick-end');
     await popup.waitForTimeout(600);
     await Promise.all([popup.waitForEvent('close'), popup.click('#done').catch(() => {})]);
+  },
+
+  // The pencil sounds while the user draws, and only then. It can be turned
+  // off, and a computer that cannot make sound draws the same.
+  async sound(run, shot) {
+    // Counts the AudioContexts the page makes from here on.
+    const count = (popup, broken) => popup.evaluate((fails) => {
+      window.made = [];
+      const Real = window.AudioContext;
+      window.AudioContext = class extends Real {
+        constructor(...options) {
+          if (fails) throw new Error('no audio device');
+          super(...options);
+          window.made.push(this);
+        }
+      };
+    }, broken);
+    const made = (popup) => popup.evaluate(() => window.made.length);
+    const line = [[[30, 30], [80, 35], [40, 60], [85, 70], [35, 85]]];
+
+    // A save from before the setting existed: the sound is on.
+    let session = await run(saveWith(['row_k']));
+    let popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await count(popup, false);
+    await popup.waitForTimeout(300);
+    check(await made(popup) === 0, 'no audio exists before the first line');
+
+    await draw(popup, line);
+    check(await made(popup) === 1, 'the first line makes the audio');
+    // An ear on the pencil: the loudest moment since it was last asked.
+    await popup.evaluate(() => {
+      const ear = sound.context.createAnalyser();
+      sound.out.connect(ear);
+      const samples = new Float32Array(ear.fftSize);
+      window.loudest = 0;
+      setInterval(() => {
+        ear.getFloatTimeDomainData(samples);
+        window.loudest = Math.max(window.loudest, Math.sqrt(samples.reduce((sum, v) => sum + v * v, 0) / samples.length));
+      }, 15);
+    });
+    const loudest = async () => {
+      const value = await popup.evaluate(() => { const was = window.loudest; window.loudest = 0; return was; });
+      return Math.round(value * 10000) / 10000;
+    };
+    await popup.waitForTimeout(400);
+    await loudest();
+    await draw(popup, line);
+    const drawing = await loudest();
+    check(drawing > 0.003, `a line being drawn is heard: ${drawing}`);
+    await popup.waitForTimeout(400);
+    await loudest();
+    await popup.waitForTimeout(300);
+    const resting = await loudest();
+    check(resting < 0.0005, `a pencil that is lifted is silent: ${resting}`);
+
+    // The model writing itself, and the buttons, make no sound.
+    await popup.click('#show');
+    await popup.waitForTimeout(1200);
+    await popup.click('#got');
+    await popup.waitForSelector('[data-view="draw"]');
+    await popup.hover('#erase');
+    await popup.click('#erase');
+    const others = await loudest();
+    check(others < 0.0005, `the model and the buttons are silent: ${others}`);
+
+    // A few seconds without drawing put the audio to sleep. A line wakes it.
+    await popup.waitForTimeout(2200);
+    check(await popup.evaluate(() => sound.context.state) === 'suspended', 'the audio sleeps when nobody draws');
+    await draw(popup, line);
+    await popup.waitForTimeout(100);
+    check(await popup.evaluate(() => sound.context.state) === 'running', 'drawing wakes it up');
+    check(await loudest() > 0.003, 'and it is heard again');
+    check(await made(popup) === 1, 'one audio for the whole sheet');
+    check(session.problems.length === 0, `no console problems: ${session.problems.join(' | ')}`);
+    await session.close();
+
+    // Off: no audio is ever made.
+    session = await run({ ...saveWith(['row_k']), settings: { interval: 10, enabledGroups: ['row_k'], pencilSound: false } });
+    popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await count(popup, false);
+    await draw(popup, line);
+    await draw(popup, line);
+    check(await made(popup) === 0, 'with the sound off no AudioContext is made');
+    check(await popup.locator('#ink path').count() === 2, 'and the lines are drawn');
+    check(session.problems.length === 0, `no console problems: ${session.problems.join(' | ')}`);
+    await session.close();
+
+    // A computer that cannot make sound: drawing is the same, in silence.
+    session = await run(saveWith(['row_k']));
+    popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await count(popup, true);
+    await draw(popup, line);
+    await draw(popup, line);
+    check(await popup.locator('#ink path').count() === 2, 'without audio the lines are drawn the same');
+    await popup.keyboard.press('Enter');
+    check(await popup.getAttribute('#sheet', 'data-view') === 'compare', 'and the round goes on');
+    await popup.close();
+
+    // Settings: on for a save that never said, and Off is kept.
+    let settings = await session.open('openSettings');
+    await settings.waitForSelector('.sheet.ready');
+    check(await settings.isChecked('#sound-on'), 'Pencil sound is on by default');
+    const size = await settings.evaluate(() => [innerHeight, document.documentElement.scrollHeight]);
+    check(size[1] <= size[0], `the sheet with the new line still fits: ${size}`);
+    const hit = await settings.evaluate(() => ['sound-on', 'sound-off'].map(id => { const r = document.querySelector(`label[for="${id}"]`).getBoundingClientRect(); return [r.width, r.height]; }));
+    check(hit.every(([w, h]) => w >= 44 && h >= 44), `On and Off are big enough to click: ${hit}`);
+    await shot(settings, 'settings-sound-on');
+    await settings.click('label[for="sound-off"]');
+    await settings.waitForTimeout(400);
+    await shot(settings, 'settings-sound-off');
+    await Promise.all([settings.waitForEvent('close'), settings.click('#save').catch(() => {})]);
+    check(readSave(session).settings.pencilSound === false, 'Save keeps Off');
+    settings = await session.open('openSettings');
+    await settings.waitForSelector('.sheet.ready');
+    check(await settings.isChecked('#sound-off'), 'Off is circled the next time');
+    await settings.focus('#sound-off');
+    await settings.keyboard.press('ArrowLeft');
+    check(await settings.isChecked('#sound-on'), 'the arrow keys choose, as with the minutes');
   },
 
   // Escape and the close button both close the popup.

@@ -181,7 +181,8 @@ document.getElementById('save').addEventListener('click', async () => {
     return;
   }
   const interval = Number(document.querySelector('input[name="interval"]:checked').value);
-  await window.api.saveSettings({ interval, enabledGroups });
+  const pencilSound = document.getElementById('sound-on').checked;
+  await window.api.saveSettings({ interval, enabledGroups, pencilSound });
   window.close();
 });
 
@@ -196,11 +197,18 @@ async function start() {
   const chosen = new Set(settings.enabledGroups);
   fillPanels(groups, chosen);
 
+  // The answers of "Ask me every" and "Pencil sound" get the same circle as
+  // the kana. Around a word it is wider.
   const number = px('--circle-number');
-  document.querySelectorAll('.interval label')
-    .forEach((label, i) => label.append(circleMark(number, number, i)));
+  const word = px('--circle-word');
+  document.querySelectorAll('.choice label').forEach((label, i) => {
+    const wide = label.closest('.choice-words') !== null;
+    label.append(circleMark(wide ? word : number, number, i));
+  });
   const every = document.querySelector(`input[name="interval"][value="${Number(settings.interval)}"]`);
   (every || document.getElementById('every-10')).checked = true;
+  // On unless it was turned off.
+  document.getElementById(settings.pencilSound === false ? 'sound-off' : 'sound-on').checked = true;
 
   // Open on the script that has something circled.
   const hiragana = groups.some(group => group.script === 'hiragana' && chosen.has(group.key));

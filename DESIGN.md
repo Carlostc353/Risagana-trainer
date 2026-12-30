@@ -83,9 +83,10 @@ Two glyphs in the same drawing area: the first at `translate(-9 8) scale(.82)`, 
 - Rows are chosen by their first character: あ か さ た な は ま や ら わ ん, then が ざ だ ば ぱ, then きゃ しゃ ちゃ and so on. Chosen ones get a hand-drawn red circle and full graphite; the others are soft graphite. Each is a real toggle button with `aria-pressed` and a name such as "ka row". The circles are drawn by `loopPath()` in `settings.js` in three slightly different hands, so neighbours do not look stamped.
 - Saving with nothing circled says "Circle at least one row first." on a line that is always reserved, so nothing jumps.
 - "Ask me every 2 5 10 20 min", same red circle.
+- "Pencil sound On Off" on the next line, in the same style: real radio buttons, and the chosen word gets the red circle, a little wider than the one around a number. On by default. Both lines are 46 px tall.
 - One sentence of stats, for example "18 of 30 practiced, 72% right." and "さ, ぬ and き need more work." Before there is data: "Nothing practiced yet." Only characters missed at least once are named, three at most. With skips only, the sentence has no "right" part.
 - "Start over" asks for confirmation in place: "Erase all progress? Yes / No". No gets the keyboard and Escape answers No.
-- Credit line at the bottom: "Stroke order: KanjiVG, Ulrich Apel, CC BY-SA 3.0". The picture has no credit line, so everything above it sits 6 to 30 px higher than in the picture.
+- Credit line at the bottom: "Stroke order: KanjiVG, Ulrich Apel, CC BY-SA 3.0". The picture has neither the credit line nor the sound line. To fit them on a sheet of 700 px, the gaps between the parts are a few pixels tighter than in the picture. Nothing was taken away.
 - "Save" with the laughing face.
 
 ## Motion
@@ -101,6 +102,25 @@ Two glyphs in the same drawing area: the first at `translate(-9 8) scale(.82)`, 
 - The times and curves are tokens: `--write-time`, `--laugh-time`, `--circle-time`, `--uncircle-time` and their `-ease`.
 - The circle is a CSS transition, so a second click in the middle of it turns back from where it is. Nothing is animated while Settings opens.
 
+## Sound
+The pencil is heard on the paper while the user draws. Nothing else in the app makes a sound.
+
+- `renderer/pencil-sound.js` makes it on the spot from shaped noise. There is no recording and no audio file, so the CSP stays as it is.
+- It follows the hand: a fast stroke is louder and brighter, a slow one soft and dark, a hand that stops is silent, and the tip lands with a small tap.
+- Only the user's own strokes sound. The model writing itself, the buttons and the faces are silent.
+- The pencil is an HB, which is what the file gives with no changes. Two others, to pass to `new PencilSound(context, pencil)` if it is ever changed:
+
+| Pencil | `low` | `bite` | `dark` | `bright` | `grit` |
+|---|---|---|---|---|---|
+| 2H, hard and thin | 1100 | 3800 | 3400 | 9500 | 1.2 |
+| HB, the one in use | 700 | 2600 | 2400 | 7200 | 1.5 |
+| 6B, soft and dark | 380 | 1500 | 1500 | 4800 | 1.9 |
+
+- The audio (`AudioContext`) is made when the first line is drawn, not before. With the sound off in Settings it is never made.
+- After 3 seconds without drawing the audio is suspended. The next line wakes it.
+- If the audio cannot be made (no device, or any error), drawing works the same, in silence, and it is not tried again on that sheet.
+- The setting is `pencilSound` in the save file. It is on unless the user turned it off, also in a save from before it existed. The popup reads it at the start of every round.
+
 ## Accessibility
 Visible keyboard focus: a hand-drawn graphite underline or a 2 px graphite outline with a 4 px offset. Enter shows the answer, then 1 is Missed it, 2 is Skip, 3 is Got it. Escape closes the popup. The buttons declare these keys with `aria-keyshortcuts`, and the picture of the model names its character ("How か is written").
 
@@ -111,4 +131,4 @@ This replaces any instruction to check 375, 768 and 1440 px, mobile, or dark mod
 - Run the real app with Playwright's Electron support (`_electron.launch`), because the pages need `window.api` and do not work in a plain browser.
 - Capture draw, compare, end, dedication and Settings at their real window sizes, at 100% and 150% Windows scaling, and compare them with `docs/design/`.
 - Try: きゃ, a drawing with one perfectly straight line, no drawing at all, all groups chosen, one group chosen, zero stats.
-- `node tools/shots.js <out-folder> [scale] [scenario ...]` does all of this on a temporary data folder and fails on any console problem. Its scenarios also cover a double-click on every answer, a popup that must not take the keyboard, a save file with odd values, and a short screen.
+- `node tools/shots.js <out-folder> [scale] [scenario ...]` does all of this on a temporary data folder and fails on any console problem. Its scenarios also cover a double-click on every answer, a popup that must not take the keyboard, a save file with odd values, a short screen, and the pencil sound. The app runs muted there: the sound is measured inside the page, not played.

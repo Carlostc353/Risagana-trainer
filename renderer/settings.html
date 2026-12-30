@@ -57,9 +57,9 @@
 
   <p id="pick-note" class="note" role="alert"></p>
 
-  <div class="interval" role="radiogroup" aria-labelledby="interval-label">
+  <div class="choice" role="radiogroup" aria-labelledby="interval-label">
     <span id="interval-label">Ask me every</span>
-    <div class="interval-choices">
+    <div class="choices">
       <input type="radio" name="interval" id="every-2" value="2" aria-label="2 minutes">
       <label for="every-2">2</label>
       <input type="radio" name="interval" id="every-5" value="5" aria-label="5 minutes">
@@ -70,6 +70,17 @@
       <label for="every-20">20</label>
     </div>
     <span aria-hidden="true">min</span>
+  </div>
+
+  <!-- The sound of the pencil while drawing in the popup. -->
+  <div class="choice choice-words" role="radiogroup" aria-labelledby="sound-label">
+    <span id="sound-label">Pencil sound</span>
+    <div class="choices">
+      <input type="radio" name="sound" id="sound-on" value="on">
+      <label for="sound-on">On</label>
+      <input type="radio" name="sound" id="sound-off" value="off">
+      <label for="sound-off">Off</label>
+    </div>
   </div>
 
   <div class="stats">

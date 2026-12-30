@@ -15,7 +15,7 @@ A small Windows app for learning to write hiragana and katakana by hand. Every f
 ## How it works
 
 - **Five characters a round.** The 正 in the corner gets one stroke for each.
-- **Draw** with the mouse or a pen, anywhere on the sheet.
+- **Draw** with the mouse or a pen, anywhere on the sheet. The pencil is heard on the paper as you draw; Settings can turn the sound off.
 - **Show me** writes the character under your drawing, in its real stroke order, so you can compare the two.
 - **Got it**, **Missed it** or **Skip.** You are the judge. A skip is never counted against you.
 - Characters you miss come back more often.

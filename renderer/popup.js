@@ -73,6 +73,62 @@ function pathThrough(points) {
   return `${d}L${last[0]} ${last[1]}`;
 }
 
+// ── The sound of the pencil ───────────────────────────────────────────
+// Only the user's own line sounds: the model, the buttons and the faces are
+// silent. The sound is made by pencil-sound.js, with its own pencil (HB).
+//
+// Nothing of the audio exists until the first line is drawn, and it never
+// exists if the sound is off in Settings. If it cannot be made (no audio
+// device, or any error), drawing goes on in silence.
+
+const QUIET_AFTER = 3000; // without drawing for this long, the audio is put to sleep
+
+let soundOn = false;      // the setting. Read at the start of every round
+let sound = null;         // a PencilSound, from the first line on
+let soundFailed = false;
+let heard = null;         // where and when the pencil was last heard: { x, y, time }
+let sleepTimer = null;
+
+function withSound(action) {
+  if (!sound) return;
+  try {
+    action(sound);
+  } catch {
+    sound = null;
+    soundFailed = true;
+  }
+}
+
+function soundDown(event) {
+  if (!soundOn || soundFailed) return;
+  clearTimeout(sleepTimer);
+  try {
+    if (!sound) sound = new PencilSound();
+  } catch {
+    soundFailed = true;
+    return;
+  }
+  heard = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+  withSound(pencil => pencil.down()); // this also wakes the audio up
+}
+
+function soundMove(event) {
+  if (!heard) return;
+  const distance = Math.hypot(event.clientX - heard.x, event.clientY - heard.y);
+  const elapsed = event.timeStamp - heard.time;
+  heard = { x: event.clientX, y: event.clientY, time: event.timeStamp };
+  withSound(pencil => pencil.move(distance, elapsed));
+}
+
+function soundUp() {
+  if (!heard) return;
+  heard = null;
+  withSound(pencil => pencil.up());
+  sleepTimer = setTimeout(() => {
+    withSound(pencil => pencil.context.suspend().catch(() => {}));
+  }, QUIET_AFTER);
+}
+
 pad.addEventListener('pointerdown', (event) => {
   if (view !== 'draw' || busy || event.button !== 0) return;
   // Drawing takes the keyboard back from whatever button was clicked last,
@@ -80,6 +136,7 @@ pad.addEventListener('pointerdown', (event) => {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   pad.setPointerCapture(event.pointerId);
   startPath(pointOf(event));
+  soundDown(event);
 });
 
 pad.addEventListener('pointermove', (event) => {
@@ -97,15 +154,19 @@ pad.addEventListener('pointermove', (event) => {
     }
   }
   stroke.path.setAttribute('d', pathThrough(stroke.points));
+  soundMove(event);
 });
 
-function endStroke() { stroke = null; }
+function endStroke() {
+  stroke = null;
+  soundUp();
+}
 pad.addEventListener('pointerup', endStroke);
 pad.addEventListener('pointercancel', endStroke);
 
 function erase() {
   if (view !== 'draw') return;
-  stroke = null;
+  endStroke();
   ink.replaceChildren();
 }
 
@@ -176,6 +237,8 @@ async function startRound() {
   answers = [];
   drawings = [];
   busy = true;
+  // Asked every round, so a change in Settings is heard in the next one.
+  soundOn = (await window.api.getSettings()).pencilSound !== false;
   if (dedication && !fixedRound) fixedRound = await window.api.getDedication();
   await nextCharacter();
 }
@@ -183,7 +246,7 @@ async function startRound() {
 // The drawing stays where it is, and the model is written underneath it.
 function showAnswer() {
   if (view !== 'draw' || busy || !current) return;
-  stroke = null;
+  endStroke();
   writeModel(current.strokes);
   // The picture of the answer says which character it is, for a screen reader.
   model.setAttribute('aria-label', `How ${current.character} is written`);

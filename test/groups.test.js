@@ -95,7 +95,7 @@ test('an old save is migrated on disk at once, with a backup, and keeps its prog
 
   const store = new Store(file);
 
-  assert.deepEqual(store.getSettings(), { interval: 5, enabledGroups: [...ROWS, 'dakuten_k'] });
+  assert.deepEqual(store.getSettings(), { interval: 5, enabledGroups: [...ROWS, 'dakuten_k'], pencilSound: true });
   assert.deepEqual(store.getStats(), OLD_SAVE.stats);
 
   // No pick and no save were asked for: the file is already migrated.
@@ -143,12 +143,12 @@ test('odd settings never cost the saved progress', (t) => {
   const noSettings = tempSave(t, JSON.stringify({ stats: OLD_SAVE.stats, history: ['ka'] }));
   const a = new Store(noSettings.file);
   assert.deepEqual(a.getStats(), OLD_SAVE.stats);
-  assert.deepEqual(a.getSettings(), { interval: 10, enabledGroups: ROWS });
+  assert.deepEqual(a.getSettings(), { interval: 10, enabledGroups: ROWS, pencilSound: true });
 
   const textGroups = tempSave(t, JSON.stringify({ ...OLD_SAVE, settings: { interval: 2, enabledGroups: 'basic' } }));
   const b = new Store(textGroups.file);
   assert.deepEqual(b.getStats(), OLD_SAVE.stats);
-  assert.deepEqual(b.getSettings(), { interval: 2, enabledGroups: ROWS });
+  assert.deepEqual(b.getSettings(), { interval: 2, enabledGroups: ROWS, pencilSound: true });
 });
 
 test('a corrupt file is copied aside before starting empty', (t) => {
