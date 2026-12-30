@@ -4,6 +4,10 @@
   <img src="screenshots/demo.gif" width="380" alt="The sheet asks for ki. き is drawn by hand, the app writes the character under the drawing stroke by stroke, Got it is clicked, and the next one, nu, is asked for.">
 </p>
 
+
+https://github.com/user-attachments/assets/60ab49a4-4683-45ca-a4f8-398bc2f511b0
+
+
 A small Windows app for learning to write hiragana and katakana by hand. Every few minutes a sheet of sketch paper appears in the corner of the screen and asks for five characters. You draw each one, the app writes it under your drawing stroke by stroke, and you say how it went.
 
 ## Screenshots
