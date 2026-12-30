@@ -11,7 +11,7 @@
 //   sound.up();                    the tip leaves the paper
 
 const PENCIL = {
-  volume: 0.3,       // of the whole pencil, 0 to 1
+  volume: 0.15,      // of the whole pencil, 0 to 1
   fullSpeed: 1.6,    // pixels per millisecond that count as a fast stroke
   low: 700,          // Hz. Under this there is only the table, not the pencil
   bite: 2600,        // Hz. Where graphite catches the tooth of the paper
@@ -71,7 +71,9 @@ class PencilSound {
   }
 
   down(at = this.context.currentTime) {
-    if (this.context.state === 'suspended' && this.context.resume) this.context.resume();
+    if (this.context.state === 'suspended' && this.context.resume) {
+      this.context.resume().catch(() => {}); // no sound is better than an error
+    }
     // No two strokes land on the same spot of the paper.
     this.paper.playbackRate.setValueAtTime(0.92 + Math.random() * 0.16, at);
 
