@@ -306,7 +306,7 @@ body { overflow: hidden; }
 /* りさ先生, written downwards, and to its left ありがとう in the user's hand. */
 .thanks-name {
   position: absolute;
-  top: 42px;
+  top: 64px;
   right: 30px;
   margin: 0;
   writing-mode: vertical-rl;

@@ -18,6 +18,7 @@ const sheet = document.getElementById('sheet');
 const romaji = document.getElementById('romaji');
 const script = document.getElementById('script');
 const tally = document.getElementById('tally');
+const model = document.getElementById('model');
 const modelOutline = document.getElementById('model-outline');
 const modelLine = document.getElementById('model-line');
 const pad = document.getElementById('pad');
@@ -39,6 +40,18 @@ let drawings = [];     // dedication only: what was drawn for each, as path data
 // the model. Being vector, it stays sharp at any display scaling.
 
 let stroke = null;     // the stroke being drawn: { points, path }
+
+// A line drawn for a long time without lifting the pencil is kept as several
+// paths, each of at most this many points. Every new point redraws the path it
+// is on, and one path of thousands of points takes longer than a frame.
+const PIECE = 300;
+
+function startPath(from) {
+  const path = document.createElementNS(SVG, 'path');
+  stroke = { points: [from], path };
+  path.setAttribute('d', pathThrough(stroke.points));
+  ink.append(path);
+}
 
 function pointOf(event) {
   const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(pad.getScreenCTM().inverse());
@@ -66,10 +79,7 @@ pad.addEventListener('pointerdown', (event) => {
   // so Enter shows the answer again.
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   pad.setPointerCapture(event.pointerId);
-  const path = document.createElementNS(SVG, 'path');
-  stroke = { points: [pointOf(event)], path };
-  path.setAttribute('d', pathThrough(stroke.points));
-  ink.append(path);
+  startPath(pointOf(event));
 });
 
 pad.addEventListener('pointermove', (event) => {
@@ -79,7 +89,12 @@ pad.addEventListener('pointermove', (event) => {
   for (const e of events.length > 0 ? events : [event]) {
     const point = pointOf(e);
     const last = stroke.points[stroke.points.length - 1];
-    if (point[0] !== last[0] || point[1] !== last[1]) stroke.points.push(point);
+    if (point[0] === last[0] && point[1] === last[1]) continue;
+    stroke.points.push(point);
+    if (stroke.points.length === PIECE) {
+      stroke.path.setAttribute('d', pathThrough(stroke.points));
+      startPath(point); // the line carries on from here
+    }
   }
   stroke.path.setAttribute('d', pathThrough(stroke.points));
 });
@@ -170,6 +185,8 @@ function showAnswer() {
   if (view !== 'draw' || busy || !current) return;
   stroke = null;
   writeModel(current.strokes);
+  // The picture of the answer says which character it is, for a screen reader.
+  model.setAttribute('aria-label', `How ${current.character} is written`);
   showView('compare');
 }
 
@@ -253,15 +270,26 @@ document.addEventListener('focusin', stay);
 
 // ── Controls ──────────────────────────────────────────────────────────
 
+// The buttons of one screen sit where the buttons of the screen before were.
+// The second click of a double-click would press one that had just appeared:
+// a double-click on "Show me" would answer "Got it" before the model was seen.
+// So a button that answers or leaves only takes the first click of a series.
+// event.detail counts the clicks; a click from the keyboard has 0.
+function onFirstClick(id, action) {
+  document.getElementById(id).addEventListener('click', (event) => {
+    if (event.detail <= 1) action();
+  });
+}
+
 document.getElementById('erase').addEventListener('click', erase);
 document.getElementById('show').addEventListener('click', showAnswer);
-document.getElementById('missed').addEventListener('click', () => judge('missed'));
-document.getElementById('skip').addEventListener('click', () => judge('skip'));
-document.getElementById('got').addEventListener('click', () => judge('got'));
-document.getElementById('more').addEventListener('click', startRound);
-document.getElementById('done').addEventListener('click', () => window.api.closePopup());
-document.getElementById('again').addEventListener('click', startRound);
 document.getElementById('close').addEventListener('click', () => window.api.closePopup());
+onFirstClick('missed', () => judge('missed'));
+onFirstClick('skip', () => judge('skip'));
+onFirstClick('got', () => judge('got'));
+onFirstClick('more', startRound);
+onFirstClick('done', () => window.api.closePopup());
+onFirstClick('again', startRound);
 
 // Enter shows the answer, then 1 is Missed it, 2 is Skip, 3 is Got it.
 // Escape closes. A button that has the keyboard focus keeps its own Enter.

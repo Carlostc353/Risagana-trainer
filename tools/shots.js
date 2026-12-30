@@ -43,14 +43,29 @@ async function launch(scale, save) {
     app,
     dataDir,
     problems,
-    async open(name) {
+    // name: one of app.windows in main.js. value: what it is called with.
+    async open(name, value) {
       const [page] = await Promise.all([
         app.waitForEvent('window'),
-        app.evaluate(({ app }, which) => app.windows[which](), name)
+        app.evaluate(({ app }, [which, with_]) => app.windows[which](with_), [name, value])
       ]);
       watch(page);
       await page.waitForLoadState('load');
       return page;
+    },
+    // The window the app opened by itself when it started.
+    async opened() {
+      const page = await app.firstWindow();
+      watch(page);
+      await page.waitForLoadState('load');
+      return page;
+    },
+    // What the main process knows about the popup window.
+    popupWindow() {
+      return app.evaluate(({ BrowserWindow }) => {
+        const win = BrowserWindow.getAllWindows().find(w => w.isAlwaysOnTop());
+        return win ? { visible: win.isVisible(), focused: win.isFocused(), zoom: win.webContents.getZoomFactor() } : null;
+      });
     },
     // Makes the next picks return this romaji, so a screenshot can be compared
     // with its picture in docs/design.
@@ -374,9 +389,9 @@ const SCENARIOS = {
   // the round on an open sheet, while the timer cannot.
   async firstrun(run) {
     const session = await run(); // no save at all
-    let popup = await session.open('showPopup');
+    let popup = await session.opened(); // nobody asked: starting the app shows it
     await popup.waitForSelector('#romaji:not(:empty)');
-    check(popup.url().includes('round=dedication') && await popup.textContent('#romaji') === 'a', 'the first popup of a new install is the dedication');
+    check(popup.url().includes('round=dedication') && await popup.textContent('#romaji') === 'a', 'a new install opens on the dedication');
     await pressAndClose(popup, 'Escape');
 
     popup = await session.open('showPopup');
@@ -396,6 +411,71 @@ const SCENARIOS = {
     const save = readSave(session);
     check(save.dedicationShown === true, 'the save remembers that the dedication was shown');
     check(save.history.length === 1 && Object.keys(save.stats).length === 0, 'only the one practice pick was saved');
+  },
+
+  // A popup from the timer must not take the keyboard from what the user is
+  // typing into. Asking for one (the tray, or starting the app again) does.
+  async quiet(run) {
+    const session = await run(saveWith(['row_a']));
+    let popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await popup.waitForTimeout(300);
+    let win = await session.popupWindow();
+    check(win.visible && !win.focused, `a popup from the timer is shown without the keyboard: ${JSON.stringify(win)}`);
+    await session.app.evaluate(({ app }) => app.windows.showPopup());
+    await popup.waitForTimeout(300);
+    win = await session.popupWindow();
+    check(!win.focused, 'the timer firing again leaves an open popup alone');
+    await pressAndClose(popup, 'Escape');
+
+    // Starting the app a second time asks for a round.
+    [popup] = await Promise.all([
+      session.app.waitForEvent('window'),
+      session.app.evaluate(({ app }) => { app.emit('second-instance'); })
+    ]);
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await popup.waitForTimeout(300);
+    check((await session.popupWindow()).visible, 'starting the app again shows a round');
+
+    // A zoom level left from an earlier run would cut a sheet of fixed size.
+    await session.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25));
+    await pressAndClose(popup, 'Escape');
+    popup = await session.open('practiceNow');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    check((await session.popupWindow()).zoom === 1, 'the sheet always opens at its own size');
+  },
+
+  // The buttons of one screen sit where the buttons of the last one were, so
+  // a double-click must not press the button that appears under it.
+  async doubleclick(run, shot) {
+    const session = await run(saveWith(['row_k']));
+    const popup = await session.open('showPopup');
+    for (const where of [{ x: 130, y: 30 }, { x: 10, y: 40 }]) { // over "Got it", over "Skip"
+      await popup.waitForSelector('[data-view="draw"]');
+      await popup.dblclick('#show', { position: where });
+      await popup.waitForTimeout(300);
+      check(await popup.getAttribute('#sheet', 'data-view') === 'compare', 'a double-click on Show me only shows the answer');
+      check(/^How . is written$/.test(await popup.getAttribute('#model', 'aria-label')), 'the model names its character');
+      await popup.waitForTimeout(600); // a new click, not the third of a series
+      await popup.click('#got');
+    }
+    let save = readSave(session);
+    check(Object.values(save.stats).reduce((sum, s) => sum + s.correct, 0) === 2 && Object.keys(save.stats).length === 2, 'only the two real answers were saved');
+
+    // The fifth answer, clicked twice: the end screen stays.
+    for (let i = 0; i < 2; i++) {
+      await popup.waitForSelector('[data-view="draw"]');
+      await popup.keyboard.press('Enter');
+      await popup.keyboard.press('3');
+    }
+    await popup.waitForSelector('[data-view="draw"]');
+    await popup.keyboard.press('Enter');
+    await popup.dblclick('#got', { position: { x: 60, y: 80 } }); // where Close appears
+    await popup.waitForTimeout(500);
+    check(!popup.isClosed() && await popup.getAttribute('#sheet', 'data-view') === 'end', 'a double-click on the last answer does not close the sheet');
+    await shot(popup, 'doubleclick-end');
+    await popup.waitForTimeout(600);
+    await Promise.all([popup.waitForEvent('close'), popup.click('#done').catch(() => {})]);
   },
 
   // Escape and the close button both close the popup.
@@ -472,6 +552,58 @@ const SCENARIOS = {
     const saved = readSave(session).settings;
     check(saved.interval === 20, 'Save keeps the interval');
     check(saved.enabledGroups.join(' ') === 'row_a row_k row_s row_t row_n row_h dakuten_k kata_row_nn kata_compound_s', `Save keeps the circled rows, not ${saved.enabledGroups.join(' ')}`);
+  },
+
+  // A save file with the odd things a real one can hold: a count in the
+  // millions, numbers saved as text, an entry with parts missing, one that is
+  // not an entry, a character this version does not know, an interval the app
+  // does not offer, and every group circled.
+  async oddsave(run, shot) {
+    const save = {
+      stats: {
+        kya: { shown: 1284000, correct: 3, incorrect: 1283000 },
+        kata_sho: { shown: 9, correct: 0, incorrect: 9 },
+        kata_n: { shown: 2, correct: 0, incorrect: 2 },
+        sa: { shown: 3 },
+        ka: { shown: '7', correct: '5', incorrect: '2' },
+        wi: { shown: 5, correct: 0, incorrect: 5 },
+        ku: null
+      },
+      settings: { interval: 30, enabledGroups: Object.keys(require('../src/hiragana')) },
+      history: ['wi', 5, null]
+    };
+    const session = await run(save);
+    const settings = await session.open('openSettings');
+    await settings.waitForSelector('.sheet.ready');
+    check(await settings.locator('.pick[aria-pressed="true"]').count() === 54, 'every row is circled');
+    check(await settings.isChecked('#every-20'), '30 minutes becomes 20, the nearest the app offers');
+    check(await settings.textContent('#stats-count') === '5 of 208 practiced, 0% right.', `the progress sentence, not ${await settings.textContent('#stats-count')}`);
+    check(await settings.textContent('#stats-work') === 'ショ, ン and きゃ need more work.', `the three to work on, not ${await settings.textContent('#stats-work')}`);
+    const work = await settings.evaluate(() => { const r = document.getElementById('stats-work').getBoundingClientRect(); return [r.height, r.right, innerWidth, document.documentElement.scrollHeight, innerHeight]; });
+    check(work[1] <= work[2] && work[3] <= work[4], `the longest sentence stays on the sheet: ${work}`);
+    await shot(settings, 'settings-odd-save');
+    await settings.close();
+
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await playRound(popup, '13231');
+    await shot(popup, 'end-odd-save');
+  },
+
+  // A screen too short for the sheet: the window is as tall as fits, the page
+  // scrolls, and Save can be reached.
+  async shortscreen(run, shot) {
+    const session = await run(saveWith(['row_k']));
+    const settings = await session.open('openSettings', 600);
+    await settings.waitForSelector('.sheet.ready');
+    const size = await settings.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
+    check(size[1] < 600 && size[2] > size[1], `the window is shorter than the sheet and the page scrolls: ${size}`);
+    check(size[3] <= size[0], `nothing sticks out sideways: ${size}`);
+    await shot(settings, 'settings-short');
+    await settings.focus('#save');
+    await settings.waitForTimeout(200);
+    check(await settings.evaluate(() => { const r = document.getElementById('save').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'the keyboard reaches Save');
+    await shot(settings, 'settings-short-save');
   },
 
   // No progress yet, one row circled, then none, then all, then Start over.

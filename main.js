@@ -18,9 +18,9 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 const GROUPS = require('./src/hiragana');
-const { buildPool, summarizeStats, dedicationRound, groupList } = require('./src/store');
+const { buildPool, summarizeStats, dedicationRound, groupList, INTERVALS } = require('./src/store');
 const VALID_ROMAJI = new Set(Object.keys(buildPool(Object.keys(GROUPS))));
-const VALID_INTERVALS = new Set([2, 5, 10, 20]);
+const VALID_INTERVALS = new Set(INTERVALS);
 const VALID_GROUP_KEYS = new Set(Object.keys(GROUPS));
 
 let tray = null;
@@ -46,12 +46,30 @@ app.whenReady().then(() => {
   }
   app.scheduler = new Scheduler();
   // The tray menu cannot be clicked from a script, so tools/shots.js opens the
-  // windows through here.
-  app.windows = { showPopup, openSettings, showDedication: () => choosePopup('dedication') };
+  // windows through here: as the timer does, and as the tray does.
+  app.windows = {
+    showPopup,
+    practiceNow: () => choosePopup('practice'),
+    showDedication: () => choosePopup('dedication'),
+    openSettings: (tallest) => openSettings(tallest)
+  };
+
+  // The default menu is never seen, but its shortcuts work: zoom, which then
+  // sticks between runs, and reload, which would restart a round. In
+  // development it stays, for the developer tools.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
 
   setupTray();
   app.scheduler.start(app.store.getSettings().interval, showPopup);
+  // A new install opens on the dedication, so starting the app shows something.
+  if (app.store.needsDedication()) choosePopup('dedication');
   if (app.isPackaged) setupAutoUpdater();
+});
+
+// Starting the app while it is already running asks for a round, like
+// "Practice now". Before, it did nothing that could be seen.
+app.on('second-instance', () => {
+  if (app.store) choosePopup('practice');
 });
 
 // Keep app alive when all windows close
@@ -68,7 +86,7 @@ function rebuildMenu() {
   const menu = Menu.buildFromTemplate([
     { label: 'Risagana Trainer', enabled: false },
     { type: 'separator' },
-    { label: 'Practice Now', click: () => choosePopup('practice') },
+    { label: 'Practice now', click: () => choosePopup('practice') },
     { label: 'Settings', click: () => openSettings() },
     { type: 'separator' },
     // "To Risa-sensei": the round the app is dedicated with.
@@ -86,6 +104,9 @@ function applyWindowSecurity(win) {
   });
   // Block all renderer-initiated window.open() calls
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // Both sheets have a fixed size. A zoom level left over from an earlier run
+  // would cut them off.
+  win.webContents.on('did-finish-load', () => win.webContents.setZoomFactor(1));
 }
 
 // The page of a round. The dedication is the same sheet with another round on it.
@@ -96,21 +117,28 @@ function loadRound(win, round) {
     round === 'dedication' ? { query: { round } } : {});
 }
 
-// From the tray: the user asked for this round, so it replaces whatever round
-// is on the sheet.
-function choosePopup(round) {
-  if (popupWin && !popupWin.isDestroyed() && popupRound !== round) loadRound(popupWin, round);
-  showPopup(round);
+// A window that is closing still has its variable for a moment.
+function popupIsOpen() {
+  return popupWin !== null && !popupWin.isDestroyed();
 }
 
-// From the timer: a popup that is already open is left as it is.
-function showPopup(round = 'practice') {
-  // A window that is closing still has its variable for a moment.
-  if (popupWin && !popupWin.isDestroyed()) {
-    popupWin.focus();
-    return;
-  }
+// From the tray, or from starting the app: the user asked for this round. It
+// replaces whatever round is on the sheet, and the sheet comes to the front
+// with the keyboard.
+function choosePopup(round) {
+  if (!popupIsOpen()) return createPopup(round, true);
+  if (popupRound !== round) loadRound(popupWin, round);
+  popupWin.show();
+}
 
+// From the timer: nobody asked. The sheet arrives without taking the
+// keyboard, so what is being typed somewhere else never reaches it, and a
+// popup that is already open is left as it is.
+function showPopup() {
+  if (!popupIsOpen()) createPopup('practice', false);
+}
+
+function createPopup(round, withKeyboard) {
   // A new install starts with the dedication, once.
   if (app.store.needsDedication()) round = 'dedication';
 
@@ -121,6 +149,7 @@ function showPopup(round = 'practice') {
     height: 530,
     x: width - 395,
     y: height - 545,
+    show: false,
     frame: false,
     alwaysOnTop: true,
     resizable: false,
@@ -139,6 +168,7 @@ function showPopup(round = 'practice') {
   loadRound(popupWin, round);
   // Only forget the window if no newer one has taken its place meanwhile.
   const popup = popupWin;
+  popup.once('ready-to-show', () => (withKeyboard ? popup.show() : popup.showInactive()));
   popup.on('closed', () => {
     if (popupWin === popup) popupWin = null;
     // The next popup comes one full interval after this one is put away, so
@@ -147,7 +177,9 @@ function showPopup(round = 'practice') {
   });
 }
 
-function openSettings() {
+// tallest: how tall the window may be. The visual check tool passes a small
+// number to try a short screen.
+function openSettings(tallest = screen.getPrimaryDisplay().workAreaSize.height - 40) {
   if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.focus();
     return;
@@ -158,7 +190,7 @@ function openSettings() {
     height: 700,
     useContentSize: true,
     show: false,
-    resizable: false,
+    maximizable: false,
     title: 'Settings — Risagana Trainer',
     backgroundColor: '#CDBFA9',
     webPreferences: {
@@ -172,11 +204,13 @@ function openSettings() {
 
   settingsWin.setMenu(null);
   // The sheet is 480 x 700, set again now that the menu bar is gone. On a
-  // screen too short for it, the window is as tall as fits and the page scrolls.
+  // screen too short for it, the window is as tall as fits and the page
+  // scrolls. Only then is the size fixed: a window that cannot be resized
+  // ignores setSize.
   settingsWin.setContentSize(480, 700);
   const [outerWidth, outerHeight] = settingsWin.getSize();
-  const tallest = screen.getPrimaryDisplay().workAreaSize.height - 40;
   if (outerHeight > tallest) settingsWin.setSize(outerWidth, tallest);
+  settingsWin.setResizable(false);
   settingsWin.center();
   settingsWin.show();
   applyWindowSecurity(settingsWin);
