@@ -280,6 +280,8 @@ const SCENARIOS = {
   },
 
   // Left alone, the end screen closes after 20 seconds. Touched, it stays.
+  // The windows open on the real screen: if the real pointer crosses the popup
+  // during this scenario, it rightly stays open and the scenario fails.
   async autoclose(run) {
     const session = await run(saveWith(['row_k']));
     const popup = await session.open('showPopup');
@@ -288,8 +290,7 @@ const SCENARIOS = {
     await popup.keyboard.press('Tab'); // someone is here
     await popup.waitForTimeout(21500);
     check(!popup.isClosed(), 'a touched end screen must stay open');
-    await popup.keyboard.press('Enter'); // Tab went to the close button
-    await popup.waitForEvent('close').catch(() => {});
+    await pressAndClose(popup, 'Enter'); // Tab went to the close button
 
     const again = await session.open('showPopup');
     await again.waitForSelector('#romaji:not(:empty)');
