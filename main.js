@@ -1,4 +1,5 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, dialog } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { autoUpdater } = require('electron-updater');
 
@@ -6,6 +7,7 @@ const { autoUpdater } = require('electron-updater');
 // visual checks and experiments never touch the real progress. It has to be
 // set before the single-instance lock, which lives in that folder.
 if (!app.isPackaged && process.env.RISAGANA_DATA_DIR) {
+  fs.mkdirSync(process.env.RISAGANA_DATA_DIR, { recursive: true });
   app.setPath('userData', process.env.RISAGANA_DATA_DIR);
 }
 
