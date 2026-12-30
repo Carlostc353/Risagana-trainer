@@ -78,20 +78,174 @@ function saveWith(enabledGroups, stats = {}) {
   return { stats, settings: { interval: 10, enabledGroups }, history: [] };
 }
 
+// Draws on the popup with the mouse. strokes: lists of [x, y] points in the
+// units of the drawing area, where the character box runs from 0 to 109.
+async function draw(popup, strokes) {
+  for (const points of strokes) {
+    const onScreen = await popup.evaluate((pts) => {
+      const matrix = document.getElementById('pad').getScreenCTM();
+      return pts.map(([x, y]) => { const p = new DOMPoint(x, y).matrixTransform(matrix); return [p.x, p.y]; });
+    }, points);
+    await popup.mouse.move(onScreen[0][0], onScreen[0][1]);
+    await popup.mouse.down();
+    for (const [x, y] of onScreen.slice(1)) await popup.mouse.move(x, y, { steps: 4 });
+    await popup.mouse.up();
+  }
+}
+
+// The window goes away while the key is still being pressed, so the press
+// itself may report a closed page. Only the closing matters.
+function pressAndClose(popup, key) {
+  return Promise.all([popup.waitForEvent('close'), popup.keyboard.press(key).catch(() => {})]);
+}
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function readSave(session) {
+  return JSON.parse(fs.readFileSync(path.join(session.dataDir, 'hiragana-data.json'), 'utf8'));
+}
+
+// A hand-drawn き, a little off the model on purpose.
+const KI = [
+  [[31, 36], [45, 35], [58, 31], [67, 27]],
+  [[36, 52], [50, 50], [64, 46], [75, 42]],
+  [[41, 15], [47, 28], [58, 46], [72, 61], [66, 63], [60, 60]],
+  [[35, 81], [44, 88], [56, 90], [69, 87]]
+];
+
+const WRITTEN = 2400; // long enough for the longest model to finish writing
+
 const SCENARIOS = {
-  async popup(run, shot) {
+  // The third character of a round, drawn and then compared. These two match
+  // docs/design/1-draw.png and 2-compare.png.
+  async ki(run, shot) {
+    const session = await run(saveWith(['row_k']));
+    await session.alwaysPick('ki');
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    for (let i = 0; i < 2; i++) {
+      await popup.keyboard.press('Enter');
+      await popup.keyboard.press('3');
+      await popup.waitForSelector('#draw-actions:not(.hidden)');
+    }
+    check(await popup.getAttribute('#tally', 'aria-label') === 'Character 3 of 5', 'the tally should say character 3 of 5');
+    await draw(popup, KI);
+    await shot(popup, 'draw');
+    await popup.keyboard.press('Enter');
+    await popup.waitForTimeout(450);
+    await shot(popup, 'compare-writing');
+    await popup.waitForTimeout(WRITTEN);
+    await shot(popup, 'compare');
+  },
+
+  // Two glyphs in one drawing area, and no drawing at all.
+  async compound(run, shot) {
+    const session = await run(saveWith(['compound_k']));
+    await session.alwaysPick('kya');
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await shot(popup, 'empty-draw');
+    await popup.click('#show');
+    await popup.waitForTimeout(WRITTEN);
+    await shot(popup, 'compound-compare');
+    check(await popup.locator('#model-line > g').count() === 2, 'きゃ should have two glyph groups');
+    check(await popup.locator('#model-line path').count() === 7, 'きゃ should have 4 + 3 strokes');
+  },
+
+  // A perfectly straight line must not disappear in the pencil filter.
+  async straight(run, shot) {
+    const session = await run(saveWith(['kata_row_n']));
+    await session.alwaysPick('kata_ni');
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await draw(popup, [[[30, 35], [80, 35]], [[20, 80], [90, 80]], [[55, 5], [55, 105]], [[100, 100]]]);
+    await shot(popup, 'straight-draw');
+    await popup.keyboard.press('Enter');
+    await popup.waitForTimeout(WRITTEN);
+    await shot(popup, 'straight-compare');
+  },
+
+  // With reduced motion the model appears finished at once.
+  async reduced(run, shot) {
+    const session = await run(saveWith(['row_k']));
+    await session.alwaysPick('ki');
+    const popup = await session.open('showPopup');
+    await popup.emulateMedia({ reducedMotion: 'reduce' });
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await popup.keyboard.press('Enter');
+    await popup.waitForTimeout(60);
+    await shot(popup, 'reduced-compare');
+  },
+
+  // A whole round with the keyboard: got it, missed it, skip, erase, close.
+  async round(run, shot) {
+    const session = await run(saveWith(['row_a']));
+    const popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+
+    await popup.keyboard.press('1');
+    check(await popup.isVisible('#draw-actions'), '1 must do nothing before the answer is shown');
+
+    await draw(popup, [[[30, 30], [70, 70]]]);
+    await popup.click('#erase');
+    check(await popup.locator('#ink path').count() === 0, 'Erase should clear the drawing');
+    await draw(popup, [[[30, 30], [70, 70]]]);
+    await popup.keyboard.press('Enter');
+    check(await popup.locator('#ink path').count() === 1, 'the drawing must stay while it is compared');
+    check(await popup.isVisible('#judge-actions'), 'Enter should show the answer');
+
+    for (const key of ['3', '1', '2', '3']) {
+      await popup.keyboard.press(key);
+      await popup.waitForSelector('#draw-actions:not(.hidden)');
+      check(await popup.locator('#ink path').count() === 0, 'a new character starts with a clean sheet');
+      await popup.keyboard.press('Enter');
+    }
+    await shot(popup, 'last-character');
+    await pressAndClose(popup, '2');
+
+    const stats = Object.values(readSave(session).stats);
+    const sum = (key) => stats.reduce((total, s) => total + s[key], 0);
+    check(sum('shown') === 5 && sum('correct') === 2 && sum('incorrect') === 1,
+      `a round of got, missed, skip, got, skip should save 5 shown, 2 correct, 1 incorrect, not ${sum('shown')}, ${sum('correct')}, ${sum('incorrect')}`);
+  },
+
+  // Keyboard focus must be visible on every control.
+  async focus(run, shot) {
     const session = await run(saveWith(['row_k']));
     const popup = await session.open('showPopup');
-    await popup.waitForTimeout(400);
-    await shot(popup, 'popup');
-    return session;
+    await popup.waitForSelector('#romaji:not(:empty)');
+    const order = [];
+    for (let i = 0; i < 3; i++) {
+      await popup.keyboard.press('Tab');
+      order.push(await popup.evaluate(() => document.activeElement.id));
+    }
+    check(order.join(' ') === 'close erase show', `Tab should go close, erase, show, not ${order.join(' ')}`);
+    await shot(popup, 'focus-show');
+    await popup.keyboard.press('Enter');
+    check(await popup.isVisible('#judge-actions'), 'Enter on Show me should show the answer');
+    await popup.keyboard.press('Tab');
+    await popup.keyboard.press('Tab');
+    await shot(popup, 'focus-skip');
   },
+
+  // Escape and the close button both close the popup.
+  async close(run) {
+    const session = await run(saveWith(['row_a']));
+    let popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await pressAndClose(popup, 'Escape');
+    popup = await session.open('showPopup');
+    await popup.waitForSelector('#romaji:not(:empty)');
+    await Promise.all([popup.waitForEvent('close'), popup.click('#close').catch(() => {})]);
+  },
+
   async settings(run, shot) {
     const session = await run(saveWith(['row_k', 'kata_row_s']));
     const settings = await session.open('openSettings');
     await settings.waitForTimeout(400);
     await shot(settings, 'settings');
-    return session;
   }
 };
 

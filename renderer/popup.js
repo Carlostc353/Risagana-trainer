@@ -1,167 +1,199 @@
 'use strict';
 
-const SESSION_SIZE = 5;
-let sessionIndex = 0;
-let currentChar = null;
-let isDrawing = false;
-let lastX = 0, lastY = 0;
-let closeTimer = null;
+// One round: five characters, each drawn and then compared with its model.
 
-// ── Canvas setup ────────────────────────────────────────────────
-const canvas = document.getElementById('drawing-canvas');
-const ctx = canvas.getContext('2d');
+const ROUND_SIZE = 5;
+const SVG = 'http://www.w3.org/2000/svg';
 
-function resizeCanvas() {
-  const rect = canvas.getBoundingClientRect();
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  canvas.width = rect.width;
-  canvas.height = rect.height;
-  applyStyle();
-  ctx.putImageData(imageData, 0, 0);
+// A compound character (きゃ) has two glyphs. This is where each one sits in
+// the drawing area. A single glyph fills the 109-unit box as it is.
+const COMPOUND_PLACES = ['translate(-9 8) scale(.82)', 'translate(46 8) scale(.82)'];
+
+const romaji = document.getElementById('romaji');
+const script = document.getElementById('script');
+const tally = document.getElementById('tally');
+const model = document.getElementById('model');
+const modelOutline = document.getElementById('model-outline');
+const modelLine = document.getElementById('model-line');
+const pad = document.getElementById('pad');
+const ink = document.getElementById('ink');
+const drawActions = document.getElementById('draw-actions');
+const judgeActions = document.getElementById('judge-actions');
+
+let index = 0;         // which character of the round, from 0
+let current = null;    // { romaji, character, script, strokes }
+let view = 'draw';     // 'draw', then 'compare'
+let busy = false;      // true while an answer is saved and the next one loads
+
+// ── Drawing ───────────────────────────────────────────────────────────
+// The drawing is a list of SVG paths, one per stroke, in the same units as
+// the model. Being vector, it stays sharp at any display scaling.
+
+let stroke = null;     // the stroke being drawn: { points, path }
+
+function pointOf(event) {
+  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(pad.getScreenCTM().inverse());
+  return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
 }
 
-function applyStyle() {
-  ctx.strokeStyle = '#1a1a2e';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-}
-
-function setCustomCursor() {
-  const img = new Image();
-  img.onload = () => {
-    const tmp = document.createElement('canvas');
-    tmp.width = 32;
-    tmp.height = 32;
-    tmp.getContext('2d').drawImage(img, 0, 0, 32, 32);
-    // pencil tip is at lower-left of the image; hotspot at (4, 28) in 32×32
-    canvas.style.cursor = `url("${tmp.toDataURL()}") 4 28, auto`;
-  };
-  img.src = '../src/pencil.png';
-}
-
-window.addEventListener('DOMContentLoaded', () => { resizeCanvas(); setCustomCursor(); });
-
-// ── Drawing events ───────────────────────────────────────────────
-function getPos(e) {
-  const rect = canvas.getBoundingClientRect();
-  if (e.touches) {
-    return { x: e.touches[0].clientX - rect.left, y: e.touches[0].clientY - rect.top };
+// Joins the points through their midpoints, so the line bends smoothly
+// instead of showing a corner at every point.
+function pathThrough(points) {
+  const [first] = points;
+  if (points.length === 1) return `M${first[0]} ${first[1]}l0.1 0.1`; // a dot
+  let d = `M${first[0]} ${first[1]}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i];
+    const [nextX, nextY] = points[i + 1];
+    d += `Q${x} ${y} ${(x + nextX) / 2} ${(y + nextY) / 2}`;
   }
-  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  const last = points[points.length - 1];
+  return `${d}L${last[0]} ${last[1]}`;
 }
 
-canvas.addEventListener('mousedown', (e) => {
-  isDrawing = true;
-  const { x, y } = getPos(e);
-  lastX = x; lastY = y;
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.arc(x, y, 2, 0, Math.PI * 2);
-  ctx.fillStyle = '#1a1a2e';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(x, y);
+pad.addEventListener('pointerdown', (event) => {
+  if (view !== 'draw' || busy || event.button !== 0) return;
+  // Drawing takes the keyboard back from whatever button was clicked last,
+  // so Enter shows the answer again.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  pad.setPointerCapture(event.pointerId);
+  const path = document.createElementNS(SVG, 'path');
+  stroke = { points: [pointOf(event)], path };
+  path.setAttribute('d', pathThrough(stroke.points));
+  ink.append(path);
 });
 
-canvas.addEventListener('mousemove', (e) => {
-  if (!isDrawing) return;
-  const { x, y } = getPos(e);
-  ctx.lineTo(x, y);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  lastX = x; lastY = y;
+pad.addEventListener('pointermove', (event) => {
+  if (!stroke) return;
+  // A pen reports more positions than the screen has frames. Use them all.
+  const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+  for (const e of events.length > 0 ? events : [event]) {
+    const point = pointOf(e);
+    const last = stroke.points[stroke.points.length - 1];
+    if (point[0] !== last[0] || point[1] !== last[1]) stroke.points.push(point);
+  }
+  stroke.path.setAttribute('d', pathThrough(stroke.points));
 });
 
-canvas.addEventListener('mouseup', () => { isDrawing = false; ctx.beginPath(); });
-canvas.addEventListener('mouseleave', () => { isDrawing = false; ctx.beginPath(); });
+function endStroke() { stroke = null; }
+pad.addEventListener('pointerup', endStroke);
+pad.addEventListener('pointercancel', endStroke);
 
-canvas.addEventListener('touchstart', (e) => { e.preventDefault(); canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY })); });
-canvas.addEventListener('touchmove', (e) => { e.preventDefault(); canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY })); });
-canvas.addEventListener('touchend', (e) => { e.preventDefault(); canvas.dispatchEvent(new MouseEvent('mouseup')); });
-
-// ── Controls ─────────────────────────────────────────────────────
-document.getElementById('clear-btn').addEventListener('click', () => {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-});
-
-document.getElementById('submit-btn').addEventListener('click', showResult);
-
-function showResult() {
-  document.getElementById('draw-screen').classList.add('hidden');
-  const rs = document.getElementById('result-screen');
-  rs.classList.remove('hidden');
-  document.getElementById('romaji-result').textContent = currentChar.romaji.replace(/^kata_/, '');
-  document.getElementById('kana-char').textContent = currentChar.character;
-  // No countdown here — advanceSession starts it only after the 5th evaluation
+function erase() {
+  if (view !== 'draw') return;
+  stroke = null;
+  ink.replaceChildren();
 }
 
-// ── Evaluation ───────────────────────────────────────────────────
-document.getElementById('gotit-btn').addEventListener('click', () => evaluate(true));
-document.getElementById('missed-btn').addEventListener('click', () => evaluate(false));
+// ── The model ─────────────────────────────────────────────────────────
+// strokes: one list of SVG paths per glyph, in writing order. Each stroke is
+// drawn twice, a graphite outline under a white line. CSS writes them one
+// after another, by their --order.
 
-async function evaluate(correct) {
-  document.getElementById('gotit-btn').disabled = true;
-  document.getElementById('missed-btn').disabled = true;
-  await window.api.recordResult({ romaji: currentChar.romaji, correct });
-  clearTimeout(closeTimer);
-  await advanceSession();
+function strokePath(d, order) {
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', d);
+  path.setAttribute('pathLength', '1');
+  path.style.setProperty('--order', order);
+  return path;
 }
 
-document.getElementById('next-btn').addEventListener('click', async () => {
-  document.getElementById('next-btn').disabled = true;
-  clearTimeout(closeTimer);
-  if (currentChar) await window.api.skipCharacter({ romaji: currentChar.romaji });
-  await advanceSession();
-});
-
-// ── Session state machine ─────────────────────────────────────────
-function updateProgress() {
-  document.getElementById('session-progress').textContent =
-    `${sessionIndex + 1} / ${SESSION_SIZE}`;
+function writeModel(strokes) {
+  modelOutline.replaceChildren();
+  modelLine.replaceChildren();
+  let order = 0;
+  strokes.forEach((paths, glyph) => {
+    const outline = document.createElementNS(SVG, 'g');
+    const line = document.createElementNS(SVG, 'g');
+    if (strokes.length > 1 && COMPOUND_PLACES[glyph]) {
+      outline.setAttribute('transform', COMPOUND_PLACES[glyph]);
+      line.setAttribute('transform', COMPOUND_PLACES[glyph]);
+    }
+    for (const d of paths) {
+      outline.append(strokePath(d, order));
+      line.append(strokePath(d, order));
+      order++;
+    }
+    modelOutline.append(outline);
+    modelLine.append(line);
+  });
 }
 
-async function advanceSession() {
-  if (sessionIndex < SESSION_SIZE - 1) {
-    sessionIndex++;
-    updateProgress();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    currentChar = await window.api.getCharacter();
-    document.getElementById('romaji-prompt').textContent = currentChar.romaji.replace(/^kata_/, '');
-    document.getElementById('script-label').textContent = currentChar.script;
-    document.getElementById('draw-screen').classList.remove('hidden');
-    document.getElementById('result-screen').classList.add('hidden');
-    document.getElementById('gotit-btn').disabled = false;
-    document.getElementById('missed-btn').disabled = false;
-    document.getElementById('next-btn').disabled = false;
+// ── The round ─────────────────────────────────────────────────────────
+
+function showView(next) {
+  view = next;
+  model.classList.toggle('hidden', view !== 'compare');
+  drawActions.classList.toggle('hidden', view !== 'draw');
+  judgeActions.classList.toggle('hidden', view !== 'compare');
+}
+
+function showProgress() {
+  [...tally.children].forEach((mark, i) => mark.classList.toggle('done', i < index));
+  tally.setAttribute('aria-label', `Character ${index + 1} of ${ROUND_SIZE}`);
+}
+
+async function nextCharacter() {
+  current = await window.api.getCharacter();
+  ink.replaceChildren();
+  modelOutline.replaceChildren();
+  modelLine.replaceChildren();
+  // Katakana stats use a kata_ prefix. It is never shown.
+  romaji.textContent = current.romaji.replace(/^kata_/, '');
+  script.textContent = current.script;
+  showProgress();
+  showView('draw');
+  busy = false;
+}
+
+// The drawing stays where it is, and the model is written underneath it.
+function showAnswer() {
+  if (view !== 'draw' || busy || !current) return;
+  stroke = null;
+  writeModel(current.strokes);
+  showView('compare');
+}
+
+// answer: 'got', 'missed' or 'skip'. It works while the model is still being
+// written: nobody has to wait for the animation.
+async function judge(answer) {
+  if (view !== 'compare' || busy) return;
+  busy = true;
+  if (answer === 'skip') {
+    await window.api.skipCharacter({ romaji: current.romaji });
   } else {
-    document.getElementById('gotit-btn').disabled = true;
-    document.getElementById('missed-btn').disabled = true;
-    document.getElementById('next-btn').disabled = true;
-    startCountdown(6);
+    await window.api.recordResult({ romaji: current.romaji, correct: answer === 'got' });
+  }
+  index++;
+  if (index < ROUND_SIZE) {
+    await nextCharacter();
+  } else {
+    window.api.closePopup();
   }
 }
 
-// ── Countdown ────────────────────────────────────────────────────
-function startCountdown(seconds) {
-  const fill = document.getElementById('countdown-fill');
-  fill.style.transition = 'none';
-  fill.style.width = '100%';
-  void fill.offsetWidth;
-  fill.style.transition = `width ${seconds}s linear`;
-  fill.style.width = '0%';
-  closeTimer = setTimeout(() => window.api.closePopup(), seconds * 1000);
-}
+// ── Controls ──────────────────────────────────────────────────────────
 
-// ── Init ─────────────────────────────────────────────────────────
-async function init() {
-  sessionIndex = 0;
-  updateProgress();
-  currentChar = await window.api.getCharacter();
-  document.getElementById('romaji-prompt').textContent = currentChar.romaji.replace(/^kata_/, '');
-  document.getElementById('script-label').textContent = currentChar.script;
-  requestAnimationFrame(() => resizeCanvas());
-}
+document.getElementById('erase').addEventListener('click', erase);
+document.getElementById('show').addEventListener('click', showAnswer);
+document.getElementById('missed').addEventListener('click', () => judge('missed'));
+document.getElementById('skip').addEventListener('click', () => judge('skip'));
+document.getElementById('got').addEventListener('click', () => judge('got'));
+document.getElementById('close').addEventListener('click', () => window.api.closePopup());
 
-init();
+// Enter shows the answer, then 1 is Missed it, 2 is Skip, 3 is Got it.
+// Escape closes. A button that has the keyboard focus keeps its own Enter.
+const ANSWER_KEYS = { 1: 'missed', 2: 'skip', 3: 'got' };
+
+document.addEventListener('keydown', (event) => {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.key === 'Escape') {
+    window.api.closePopup();
+  } else if (event.key === 'Enter' && view === 'draw' && !(event.target instanceof HTMLButtonElement)) {
+    showAnswer();
+  } else if (view === 'compare' && ANSWER_KEYS[event.key]) {
+    judge(ANSWER_KEYS[event.key]);
+  }
+});
+
+nextCharacter();
