@@ -206,6 +206,11 @@ async function start() {
   const hiragana = groups.some(group => group.script === 'hiragana' && chosen.has(group.key));
   showTab(tabs[hiragana ? 0 : 1]);
   showStats(stats);
+
+  // From here on, circling is drawn (settings.css). Reading a size first makes
+  // the browser settle the sheet as it is, so filling it in is not animated.
+  void document.body.offsetWidth;
+  document.querySelector('.sheet').classList.add('ready');
 }
 
 start();

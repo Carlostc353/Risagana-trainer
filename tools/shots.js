@@ -434,12 +434,28 @@ const SCENARIOS = {
     check(await settings.locator('.pick[aria-pressed="true"]').count() === 6, 'six rows are circled');
     check(await settings.getAttribute('.pick[data-group="row_k"]', 'aria-label') === 'ka row', 'a row is named by its romaji');
     check(await settings.isChecked('#every-10'), 'the interval of the save is circled');
+    await settings.waitForSelector('.sheet.ready');
+    const moving = () => settings.evaluate(() => document.getAnimations().map(a => a.effect.getTiming().duration).join(' '));
+    check(await moving() === '', 'nothing moves while Settings opens');
     await shot(settings, 'settings');
 
-    // Circle は, and catch the circle while it is being drawn.
+    // Circle は: the loop is drawn and the kana darkens with it.
     await settings.click('.pick[data-group="row_h"]');
+    check(await moving() === '220 220', `a click draws the circle and darkens the kana in 220 ms, not ${await moving()}`);
     await settings.waitForTimeout(90);
     await shot(settings, 'settings-circling');
+    await settings.waitForTimeout(300);
+
+    // With reduced motion the circle is simply there.
+    await settings.emulateMedia({ reducedMotion: 'reduce' });
+    await settings.click('.pick[data-group="row_m"]');
+    check(await moving() === '', 'with reduced motion nothing is animated');
+    await settings.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // Taking a circle away is quicker than drawing it.
+    await settings.click('.pick[data-group="row_m"]');
+    check(await moving() === '120 120', `a circle goes away in 120 ms, not ${await moving()}`);
+    await settings.waitForTimeout(200);
     check(await settings.getAttribute('.pick[data-group="row_h"]', 'aria-pressed') === 'true', 'a click circles the row');
 
     // The other tab, with the keyboard, and a compound circled there.

@@ -132,8 +132,7 @@ p { margin: 0; }
 
 /* The path has pathLength="1": a dash of 1 is the whole loop. Off, the dash is
    pushed a little past its length, so not even its round end shows. On, it is
-   drawn. Being a transition, a quick second click turns it around from where
-   it is. */
+   drawn. */
 .circle path {
   fill: none;
   stroke: var(--red-pencil);
@@ -141,15 +140,37 @@ p { margin: 0; }
   stroke-linecap: round;
   stroke-dasharray: 1 2;
   stroke-dashoffset: 1.06;
-  transition: stroke-dashoffset var(--circle-time) var(--circle-ease);
 }
 .pick[aria-pressed="true"] .circle path,
 .interval input:checked + label .circle path {
   stroke-dashoffset: 0;
 }
 
+/* Circling: the loop is drawn and the character darkens with it. Taking a
+   circle away is quicker than drawing it. Being transitions, a quick second
+   click turns them around from where they are. They only answer a click:
+   settings.js adds .ready once the sheet has been filled in, so nothing
+   moves while it opens. */
+.ready .circle path {
+  transition: stroke-dashoffset var(--uncircle-time) var(--circle-ease);
+}
+.ready .pick,
+.ready .interval label {
+  transition: color var(--uncircle-time) var(--circle-ease);
+}
+.ready .pick[aria-pressed="true"],
+.ready .pick[aria-pressed="true"] .circle path,
+.ready .interval input:checked + label,
+.ready .interval input:checked + label .circle path {
+  transition-duration: var(--circle-time);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .circle path { transition: none; }
+  .ready .circle path,
+  .ready .pick,
+  .ready .interval label {
+    transition: none;
+  }
 }
 
 /* ── Note under the rows ─────────────────────────────────────────── */

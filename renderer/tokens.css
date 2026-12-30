@@ -56,6 +56,7 @@
   --laugh-time: 500ms;       /* one laugh of the face. It laughs twice */
   --laugh-ease: cubic-bezier(.77, 0, .175, 1);
   --circle-time: 220ms;      /* a red circle being drawn */
+  --uncircle-time: 120ms;    /* and being taken away, which is quicker */
   --circle-ease: cubic-bezier(.23, 1, .32, 1);
 }
 
